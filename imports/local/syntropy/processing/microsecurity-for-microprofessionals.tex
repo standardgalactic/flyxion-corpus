@@ -1,0 +1,1463 @@
+\documentclass[11pt]{article}
+
+\usepackage{fontspec}
+\setmainfont{TeX Gyre Pagella}
+\usepackage{microtype}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{amsmath,amssymb}
+
+\geometry{margin=1in}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    urlcolor=black,
+    citecolor=black
+}
+
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator{\simop}{sim}
+
+\title{\textbf{Microsecurity for Microprofessionals}\\
+\large Notes Toward the Defense of Small Systems}
+\author{Flyxion \\ Independent Researcher}
+\date{August 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Computer security literature has largely developed around the needs of
+organizations with dedicated security staff: a discoverer of vulnerabilities,
+a triage process, a dashboard, and a governance layer above the dashboard.
+Much of the world's actual computing, however, takes a different form:
+personal servers, forgotten services, single-purpose scripts, embedded
+devices, obsolete protocols, and machines maintained by one person who is
+simultaneously their developer, administrator, and only line of defense.
+This essay proposes \emph{microsecurity} as a distinct mode of security
+practice, suited to systems too small, informal, or idiosyncratic to
+possess an enterprise security architecture, and describes the
+\emph{microprofessional} who practices it: someone who occupies every role
+in the security process at once, and who must therefore evaluate evidence
+rather than delegate that evaluation to a department.
+\end{abstract}
+
+\section{The Enterprise Has Left the Building}
+
+Computer security literature has developed a fairly specific idea of what a
+normal computer looks like. In this literature, the normal computer belongs
+to an organization with a Chief Information Security Officer, a Security
+Operations Center, an incident-response team, a compliance department, an
+identity provider, and a ticketing system through which every proposed change
+must pass. This computer certainly exists, and the practices built around it
+are not wrong for the context that produced them. But it is not the typical
+computer, and the practices built for it do not transfer cleanly to the much
+larger population of machines that were never meant to justify a department.
+
+That population is easy to overlook precisely because none of its members are
+individually significant. It includes the machine under someone's desk
+running three services, one of which was installed years ago for reasons no
+one now remembers. It includes a Raspberry Pi behind a television, a
+five-dollar VPS, a router whose manufacturer no longer exists, a shell script
+written at three in the morning that has quietly become critical
+infrastructure, and a personal repository combining a cryptography
+laboratory, a packet analyzer, and several thousand pages of documentation.
+These systems require security in the same sense that larger systems do. They
+simply have no committee to provide it, and that absence is the starting
+condition for microsecurity.
+
+\section{The Microprofessional}
+
+The microprofessional is not defined by amateurism but by scale. Where an
+organization would divide cryptography, networking, testing, deployment,
+incident response, and documentation among specialists, the microprofessional
+maintains all of these functions for a system too small to support division
+of labor. The same person who writes the code discovers its flaws, responds
+to the consequences, and later revises the documentation that turns out to
+have described the flaw incorrectly. This is not an efficient organizational
+structure by any conventional measure, but it does have one underappreciated
+advantage: communication between roles is instantaneous, because the roles
+are held by one mind under one set of assumptions.
+
+This condition changes what security work looks like in practice. In an
+organization, evidence is typically handed from one specialist to another,
+each of whom interprets it through a narrower mandate. The microprofessional
+has no one to hand evidence to. Every observation must be interpreted
+directly, and every interpretation must be tested against further evidence
+gathered by the same person who produced the first round. This constraint,
+more than any technical limitation, is what shapes the discipline that
+follows.
+
+\section{Complexity Without an Institution}
+
+It would be a mistake to read microsecurity as a claim that the
+microprofessional can understand the whole of any contemporary system. No
+serious computer system today is fully comprehensible to one person. The
+operating system, the language runtime, the cryptographic libraries, the
+compiler, and the hardware beneath all of them were developed inside
+institutions with specialists, automated test infrastructure, and internal
+review processes that no individual can reproduce. Formally,
+
+\[
+C_{\mathrm{system}} \not\leq C_{\mathrm{operator}},
+\]
+
+where \(C_{\mathrm{system}}\) denotes the complexity of the system as a
+whole and \(C_{\mathrm{operator}}\) denotes what a single person can hold in
+mind. Microsecurity therefore cannot mean total comprehension. It has to mean
+something narrower and more achievable: maintaining a sufficiently accurate
+model of the parts of the system capable of crossing consequential
+boundaries.
+
+\[
+C_{\mathrm{defense}}
+=
+C(\text{interfaces},\ \text{authority},\ \text{state},\ \text{failure}).
+\]
+
+The relevant competence is not omniscience but selective causal
+intelligibility: knowing where authority enters, where state persists, where
+trust changes hands, and where a failure becomes consequential, without
+needing to hold the entire mechanism in view at once. This distinction keeps
+the microprofessional from becoming a romantic figure who supposedly
+understands every transistor. The claim is narrower, and more defensible.
+
+\subsection{The Ordinary Garage}
+
+The October 1953 inaugural issue of \emph{Your Car: A Service Magazine for
+Auto Owners} provides an unexpectedly useful analogy for this
+distinction~\cite{jenkins1953}. In an article warning readers about the
+still-new automatic transmission, the author catalogued its disadvantages:
+additional weight, wasted power, heat, higher fuel consumption, greater
+purchase cost, unfamiliar failure modes, and the loss of several
+capabilities drivers had taken for granted with manual transmissions. The
+accompanying cutaway drawing showed an intricate hydraulic mechanism of
+torque converters, pumps, valves, clutches, and gears, captioned with the
+warning that automatic transmissions were complicated and delicate
+mechanisms with which no ordinary garage could cope.
+
+The warning was not foolish. Much of it was, at the time, technically
+correct: torque converters really did impose substantial losses, heat
+management was a genuine problem, and repair required expertise most
+mechanics did not yet have. The mistake becomes visible only in retrospect.
+The automatic transmission did not subsequently become conceptually simple.
+Instead, an ecology grew around its complexity. Mechanics learned to service
+it, manufacturers standardized and improved it, diagnostic tools developed,
+parts became available, and successive designs reduced many of the
+disadvantages that had made the technology seem extravagant. Complexity that
+initially exceeded the competence available at the scale of the ordinary
+garage became, within a generation, ordinary infrastructure.
+
+Microsecurity confronts a structurally similar problem from the opposite
+direction. Contemporary software routinely incorporates complexity that was
+developed inside organizations possessing specialists, automated testing
+infrastructure, and dedicated security personnel. The five-dollar server and
+the personal experimental repository inherit that software without
+inheriting the institution that made its complexity manageable. The relevant
+question is therefore not whether the ordinary operator can repair every
+internal mechanism, any more than the old question was whether the ordinary
+garage could rebuild a torque converter from first principles. It is
+whether the operator can maintain enough causal knowledge of interfaces,
+authority, state, and failure to remain responsible for the system, even
+without reproducing the institution that built it.
+
+This also clarifies what microsecurity is not attempting. It is not an
+attempt to reconstruct a miniature Security Operations Center for every
+personal server, any more than a home workshop needs miniature versions of
+every department in an automobile manufacturer. It is an attempt to make the
+ordinary garage viable again at the current scale of complexity, using
+whatever inspection tools, including increasingly capable automated
+assistants, allow one person to recover the causal intelligibility that
+institutional decomposition had pushed almost entirely into specialized
+departments.
+
+\section{On the Uses and Limits of Security Tooling}
+
+Comprehensive security toolkits such as Kali Linux gather a wide range of
+utilities for examining the assumptions one computer makes about another, and
+there is real value in that consolidation. There is also a temptation, once a
+few hundred tools are visible in one terminal, to treat the exercise as an
+occasion for spectacle rather than inquiry. The microprofessional does better
+to resist that temptation and to begin with the least dramatic target
+available: their own software, examined under conditions they themselves
+control.
+
+Packet capture is a useful example of this discipline in practice. A large
+organization may ingest terabytes of network telemetry into a commercial
+analysis platform staffed by analysts who specialize in particular protocols
+or threat classes. The microprofessional typically has a single file,
+\texttt{capture.pcapng}, and a comparatively modest set of tools. This is
+often enough. A capture of this kind can still be used to extract flows,
+reconstruct conversations, inspect DNS transactions and TLS handshakes,
+measure inter-arrival times, estimate payload entropy, identify malformed
+frames, and assemble a plausible timeline of events. What begins as an inert
+collection of packets becomes, with enough patience, a reconstructed history.
+
+\section{Packets as Fragmentary Historical Evidence}
+
+A packet is a modest kind of evidence. It carries no explanation of the
+process that produced it, no reference to the application above it, and no
+indication of whether its contents matter. It simply arrives, is recorded,
+and is available for later inspection. Nonetheless, a sufficient accumulation
+of such fragments allows an investigator to reconstruct a surprising amount
+of a process that no longer exists in any more direct form. This makes packet
+analysis closer to archaeology than to surveillance: it works from surviving
+fragments toward a plausible account of what generated them, always aware
+that the account is a reconstruction rather than a record.
+
+Consider a short sequence of observations:
+
+\begin{verbatim}
+09:14:03.201  DNS query
+09:14:03.229  DNS response
+09:14:03.241  connection begins
+09:14:03.277  TLS ClientHello
+09:14:03.301  TLS ServerHello
+09:14:03.912  encrypted application data
+09:14:04.006  encrypted application data
+09:14:07.441  reset
+\end{verbatim}
+
+No record here states the user's intention. Even so, something can be said
+responsibly: a name was resolved, a connection followed, cryptographic
+negotiation completed, data moved in both directions, and the exchange ended
+abruptly. The central discipline of microsecurity is to say exactly this much
+and no more. As a general principle: evidence is not omniscience. Much
+commercial security software struggles with this distinction, since ``we do
+not know'' does not fit comfortably inside a dashboard alert.
+
+\section{Suspicion as an Aesthetic Default}
+
+A recurring failure mode in security tooling is to treat unusualness and
+hostility as though they were the same property. High entropy in a file is
+flagged as suspicious, though compressed and encrypted data both produce high
+entropy as a matter of course. An unusual port is flagged as suspicious,
+though many legitimate services use unusual ports deliberately. A process
+running at an unusual hour is flagged as suspicious, though this may indicate
+compromise, an automated job, or simply someone working late. In each case,
+the underlying statistical anomaly is real; the inference of hostility is
+not automatically warranted by it.
+
+Microsecurity therefore prefers structured observation to categorical
+accusation. Instead of recording
+
+\begin{verbatim}
+MALICIOUS TRAFFIC DETECTED
+\end{verbatim}
+
+\noindent a more disciplined record separates what was observed from what can
+responsibly be concluded from it:
+
+\begin{verbatim}
+Observation:      payload entropy unusually high
+Context:          TLS negotiation preceded payload
+Interpretation:   consistent with encrypted traffic
+Confidence:       insufficient evidence of hostile behavior
+\end{verbatim}
+
+This form is less immediately alarming than a single red warning, but it
+preserves the distinction between anomaly and evidence, which is precisely
+the distinction that categorical alerts tend to erase.
+
+Part of why enterprise tooling drifts toward categorical accusation is
+architectural rather than careless. An organization operating at scale
+cannot inspect every event directly, so it compresses evidence through
+successive layers until a downstream decision-maker receives something
+actionable:
+
+\[
+10^{9}\ \text{events}
+\rightarrow
+10^{2}\text{--}10^{3}\ \text{anomalies}
+\rightarrow
+10^{1}\ \text{alerts}
+\rightarrow
+\text{a handful of incidents}.
+\]
+
+Each stage of that funnel discards uncertainty in order to produce a
+decision someone downstream can act on, because uncertainty does not compose
+well across organizational boundaries. The microprofessional, working at a
+scale where the relevant capture might contain forty packets rather than a
+billion events, does not need to compress in this way and often does better
+not to. Enterprise security achieves scale through abstraction; microsecurity
+achieves precision through proximity. Neither approach dominates the other
+in general: at sufficient scale, direct inspection becomes impossible, and
+at sufficiently small scale, importing the enterprise abstraction stack can
+destroy information the operator could otherwise have examined directly.
+
+\section{The Necessity of the Unremarkable Baseline}
+
+Every security laboratory, however small, should include a genuinely boring
+packet capture, and this requirement is more often skipped than it should be.
+If every test fixture used to evaluate a detector already contains an attack,
+the detector can achieve perfect apparent accuracy simply by flagging every
+input it receives, a strategy that a number of systems described as
+intelligent have adopted with some success. A properly constructed test
+corpus should instead include ordinary DNS queries, routine connections,
+unremarkable TLS sessions, and machines behaving with complete mediocrity,
+alongside a second corpus of behavior that is strange but legitimate. Only
+after both baselines are established does it make sense to introduce a
+genuinely malformed capture. The analyst, human or automated, has to learn
+that unusual behavior is frequently just unusual, and that this judgment can
+only be exercised against a baseline that was deliberately built to contain
+nothing interesting.
+
+\section{A Session Fabric Built from Packets}
+
+Working long enough with conventional remote terminals eventually produces
+dissatisfaction with the layering beneath them:
+
+\[
+\text{shell}
+\longrightarrow
+\text{tmux/byobu}
+\longrightarrow
+\text{SSH}
+\longrightarrow
+\text{TCP}
+\longrightarrow
+\text{IP}.
+\]
+
+This arrangement has worked well for decades, in part because most attempts
+to remove a feature of TCP/IP are followed shortly afterward by the discovery
+of why that feature was there. Even so, a terminal interaction is not
+intrinsically a single undifferentiated stream. It consists of commands,
+standard input, standard output, standard error, signals, terminal resizing
+events, heartbeats, file transfers, replay data, and control messages, each
+with its own semantics and its own urgency. A packet-native session fabric
+can make these categories explicit rather than folding them into one ordered
+byte stream:
+
+\begin{verbatim}
+SIGNAL   CONTROL   STDIN    WINDOW   STDOUT
+STDERR   HEARTBEAT COMMAND  REPLAY   FILE
+\end{verbatim}
+
+Under this arrangement, an interrupt no longer has to queue conceptually
+behind several megabytes of unrelated output. Whether this constitutes a
+genuine improvement on existing protocol design or a careful rediscovery of
+it is not fully settled by the exercise itself, but the exercise clarifies
+the design space either way.
+
+The natural unit of such a system is not the connection but the session.
+Connections fail routinely: wireless networks drop, laptops sleep, routers
+reboot, phones change networks mid-transfer. None of these events necessarily
+terminates the user's logical session. Formally,
+
+\[
+S \neq C,
+\]
+
+where \(S\) denotes the logical identity of a session and \(C\) denotes any
+particular transport connection carrying it. A session may begin on transport
+\(C_1\), continue on \(C_2\), pass through an interval with no transport at
+all, and later resume on \(C_3\). The state that matters is not bound to any
+one of these connections but persists independently of them:
+
+\[
+S = \{\text{channels},\ \text{sequence state},\ \text{acknowledgements},\
+\text{history},\ \text{identity}\}.
+\]
+
+This is roughly the point at which a small experimental repository, without
+particularly intending to, begins designing something adjacent to a
+successor for SSH. Small projects tend not to respect the boundaries drawn
+around established protocols, and this is not always a defect. A conceptual
+wire format for such a fabric, built directly on this decoupling of \(S\)
+from \(C\), is given in Appendix~A.
+
+\section{Comparing Reconstructed History to Ground Truth}
+
+A useful experiment becomes available once a packet-oriented session fabric
+of this kind exists alongside a packet forensics tool built to analyze
+captures from unknown origins. The session system has privileged access to
+ground truth: it knows exactly which packets correspond to which channels,
+which transport failed and when, which messages were retransmitted, and
+which logical event produced which observable consequence. The forensic
+analyzer, given only the resulting capture, has none of this privileged
+access and must work entirely from surviving evidence.
+
+Comparing the two histories is informative. Let \(H_{\mathrm{true}}\) denote
+the history that actually occurred, as known internally to the session
+system, and let \(H_{\mathrm{reconstructed}}\) denote the history recoverable
+from the capture alone. Their difference,
+
+\[
+\Delta H = H_{\mathrm{true}} - H_{\mathrm{reconstructed}},
+\]
+
+should not be read as literal subtraction, since the two objects are not
+commensurable in that way. It denotes instead the portion of causal history
+that existed in the generating process but cannot be recovered from the
+observations available to an external analyst.
+
+This can be stated more precisely as a reconstruction relation rather than a
+difference. Let \(H\) be the generating history and \(O\) the surviving
+observational record, and let \(R(O)\) denote the portion of \(H\)
+recoverable from \(O\). Two generating histories are then
+\emph{observationally equivalent} whenever the available evidence cannot
+distinguish between them:
+
+\[
+H_1 \sim_O H_2
+\quad\iff\quad
+O(H_1) = O(H_2).
+\]
+
+The object an external analyst actually recovers is not \(H\) itself but the
+equivalence class \([H]_O\) under this relation: the set of generating
+histories consistent with the surviving evidence. The forensic principle
+that follows is correspondingly strict. The analyst should never claim to
+have recovered \(H\); the evidence only ever determines \([H]_O\), which may
+contain more than one causally distinct history. This is precisely what the
+earlier DNS/TLS example demonstrates: the observed sequence is consistent
+with several different applications and user intentions, and the honest
+report is the equivalence class, not a single reconstructed story.
+
+Measuring the size of \([H]_O\), even informally, turns a security
+laboratory into something closer to an epistemology laboratory, which is a
+fairly natural outcome once the questions being asked are followed far
+enough.
+
+\section{Cryptography Without a Cryptography Department}
+
+Cryptography poses a particular difficulty for microprofessionals, because
+broken cryptographic code frequently looks correct. A broken sorting
+algorithm tends to produce visibly incorrect output. A broken cryptographic
+implementation may produce ciphertext that is statistically and structurally
+indistinguishable from correct output, while remaining trivially
+compromised. It is worth distinguishing, then, between \emph{implementing}
+cryptography for production use and \emph{experimenting} with cryptography
+as an object of study. The latter is valuable independent of the former:
+malformed keys, damaged certificates, unusual encodings, deprecated
+algorithms, broken signatures, corrupted envelopes, and deliberately
+defective implementations are all useful material for asking what evidence
+failure leaves behind. That question is frequently more informative than the
+narrower goal of producing correct-looking output, and it does not require
+the assurance guarantees that production cryptographic engineering demands.
+
+\section{The Economics of Microsecurity}
+
+The gap between enterprise and microsecurity practice is not only
+epistemic; it is economic. Most conventional security recommendations carry
+fixed organizational costs that are disproportionate to the value of a
+small system. A monitoring stack, a dedicated identity provider, and a
+formal incident-response process each have a cost floor that does not scale
+down. A five-dollar server cannot rationally acquire a security apparatus
+budgeted in the tens of thousands of dollars a year, and advising its
+operator to approximate enterprise practice as closely as resources allow
+misses the point: the optimum itself changes with scale, rather than simply
+shrinking toward it.
+
+Microsecurity should therefore be understood as a problem of defensive
+proportionality rather than of maximal defense. The relevant objective is
+not to maximize security in the abstract but to maximize defensibility under
+sharply bounded attention, money, and expertise:
+
+\[
+\max D
+\quad\text{subject to}\quad
+T \leq T_{\max},\quad
+M \leq M_{\max},\quad
+K \leq K_{\max}.
+\]
+
+Here \(D\) denotes defensibility, \(T\) the operator's available time,
+\(M\) the money that can reasonably be spent, and \(K\) the specialized
+knowledge that can reasonably be acquired. A person maintaining twenty
+experimental repositories faces a materially different optimization problem
+from a bank, not merely a scaled-down version of the same one, and the
+practices appropriate to microsecurity follow from that difference rather
+than from any lowering of ambition.
+
+\section{Implementation Amplification}
+
+The preceding section describes complexity the microprofessional has no
+choice but to inherit: a language runtime, a cryptographic library, an
+operating system, each built by an institution the individual never
+touches. There is a second, less forgivable pattern in which nobody was
+forced to inherit anything. A small, well-defined function is given an
+implementation many times larger than the function requires, not because
+the surrounding ecology demanded it, but because an organization found it
+convenient to deliver the function that way.
+
+A useful measure of this gap is an implementation amplification factor,
+
+\[
+A_I = \frac{C_{\mathrm{implementation}}}{C_{\mathrm{required\ function}}}.
+\]
+
+There is no reason \(A_I\) should approach 1 in general; legitimate
+concerns such as accessibility, internationalization, caching, and error
+handling all justify some amplification, and a well-built system is not
+the same thing as a minimal one. But when \(A_I \gg 1\), the implementation
+has stopped being principally determined by the function the user actually
+asked for. The security version of the same ratio is often more
+consequential than the resource version:
+
+\[
+A_S = \frac{|\Sigma_{\mathrm{exposed}}|}{|\Sigma_{\mathrm{necessary}}|},
+\]
+
+where \(\Sigma\) denotes the set of reachable software and network
+interaction surfaces. A component that could have needed only a transport
+connection, a parser, and a small amount of local storage can instead
+arrive with an entire general-purpose execution environment attached to
+it, and every part of that environment, however well maintained
+individually, becomes something the defender is now responsible for
+whether or not it was ever asked for.
+
+\subsection{The Weather App}
+
+A widely reported 2026 case makes the pattern concrete. Windows 11 ships a
+built-in weather application that, according to independent testing,
+consumed roughly 1.2 gigabytes of memory while idling and displayed
+advertisements alongside the forecast~\cite{nasir2026}. Inspecting the
+running process revealed eight separate Chromium-based subprocesses: the
+application substantially consisted of web content rendered through an
+embedded Chromium-based browser engine, styled to resemble a native part
+of the operating system, rather than being purely native itself. A
+comparable native application on a competing platform reportedly performed
+the same task, with comparable visual polish and comparable data quality,
+using roughly a fifth of the memory and no advertising~\cite{nasir2026}.
+
+The function being requested in either case is small and well defined: a
+user wants to know the temperature and the likelihood of rain. The
+implementation that answers this question can reasonably include a radar
+overlay, accessible presentation, and support for many languages, each of
+which justifies real additional machinery. It has no comparable
+justification for a general-purpose web execution environment or an
+advertising delivery pipeline riding along with it. None of those things exist because the forecast
+required them. They exist because it was organizationally convenient to
+build the forecast on top of infrastructure that already existed for other
+purposes, chiefly monetization, and to let the user's small request absorb
+the cost of everything riding along with it.
+
+There is a further consequence beyond memory and advertising, and it is
+the one that belongs most properly to this essay. A conventional program
+is close to a stable transformation from data to display,
+
+\[
+D_{\mathrm{weather}} \longrightarrow U_{\mathrm{forecast}}.
+\]
+
+A web-wrapped application of this kind is closer to
+
+\[
+(\text{browser runtime},\ \text{remote documents},\ \text{scripts},\
+\text{advertising},\ \text{tracking},\ D_{\mathrm{weather}})
+\longrightarrow U_t,
+\]
+
+where the subscript matters: what the installed application actually does
+today need not be what it does tomorrow, even though nothing on disk has
+changed, because part of its effective program arrives over the network at
+the moment it runs. An operator who inspects the installed binary has not
+thereby characterized the application's future behavior, since a
+consequential share of that behavior is not resident on the machine being
+inspected at all. The security boundary has migrated outward, from a
+machine the microprofessional can examine directly to an organizational
+chain of remote content providers, advertising networks, and script hosts
+that the microprofessional has no way to examine at all. This is a
+microsecurity failure of exactly the kind Section~3 describes, produced
+without any institutional necessity behind it.
+
+None of this licenses a nostalgic demand that every small program compile
+to a few kilobytes. The point is not minimalism for its own sake; it is
+that complexity should have to justify itself against the function it
+serves. A small function does not, by itself, guarantee a small system,
+since real requirements such as accessibility and localization can
+legitimately grow an implementation well past the size of its core logic.
+But a small function ought at least to create a presumption in favor of a
+small system, a presumption that has to be argued away by some concrete
+requirement rather than assumed away by organizational convenience. Under
+that standard, radar overlays and multiple languages meet the bar.
+Advertising infrastructure, riding along with a request to know whether it
+will rain, does not.
+
+\section{Security Without an Audience}
+
+Microsecurity has little room for security theater, mainly because there is
+no one present to perform it for. There is no quarterly review in which
+progress must be summarized favorably, and no incentive to redefine
+``critical'' in order to report an improved trendline. What remains are fairly
+concrete questions: what accepts input, what crosses a trust boundary, what
+survives a restart, what holds authority, what gets recorded, what can be
+reconstructed after the fact, what happens when input is malformed, what
+happens when the network disappears mid-transfer, what assumptions a parser
+makes, whether an event can be delivered twice, whether events can arrive out
+of order, and what happens when a key is simply wrong. The most consequential
+of these questions is usually the least glamorous: whether the relevant case
+was actually tested, rather than assumed to behave reasonably.
+
+\section{The Repository as Laboratory}
+
+There is a practical advantage to keeping heterogeneous experiments in close
+proximity. A packet analyzer, a cryptography laboratory, a packet-switched
+session fabric, and assorted utilities written across several languages can
+look, at first glance, like poor repository hygiene. In some sense they are.
+But proximity also allows these components to serve as test equipment for one
+another. A terminal can act as an interface to the session fabric; the
+session fabric can generate traces of its own operation; the packet analyzer
+can attempt to reconstruct those traces independently; a faster language can
+reimplement whatever component becomes intolerably slow in a slower one; and
+version control preserves a record of where the documentation and the system
+diverged. This is not an enterprise architecture in any formal sense, but it
+functions as something closer to an ecosystem, in which the constraints
+imposed by one component become the test conditions for another.
+
+\section{The Subtitle Terminal}
+
+Small systems become particularly interesting when they solve problems too
+minor to justify institutional attention. Subtitles are a useful example.
+The conventional arrangement treats subtitle text as an overlay on the
+image, which is convenient because the video player already controls both
+streams, but it has an obvious cost: a carefully composed shot is
+repeatedly occupied by an interface element, and the viewer alternates
+between reading the bottom of the frame and looking at what the director
+actually put there.
+
+Nothing about subtitles requires them to share a screen with the image. A
+small independent device can instead act as a \emph{subtitle terminal}. The
+television or projector shows the film unaltered, while a second
+screen, an old tablet, phone, or small monitor, shows synchronized text.
+The simplest version of this requires only a subtitle file and a shared
+clock: given playback position \(t\), display whichever cue's interval
+contains it. This alone is enough to move subtitles off the image, choose
+their typography for readability rather than compromise, and show two
+languages at once without covering half the picture.
+
+The more interesting version removes even the requirement that the
+terminal know the player's clock. Instead, it listens to the same audio the
+viewer hears and estimates its own position within the work. Let
+\(A_{\mathrm{obs}}(t)\) denote a short window of audio the terminal
+captures, and let \(A_{\mathrm{ref}}(\tau)\) denote the corresponding
+reference recording of the film, program, or podcast. Synchronization
+becomes an estimation problem,
+
+\[
+\hat{\tau} = \argmax_{\tau}\ \simop\bigl(A_{\mathrm{obs}}(t),\,A_{\mathrm{ref}}(\tau)\bigr),
+\]
+
+and the terminal selects its subtitle cue from \(\hat{\tau}\) rather than
+from any connection to the media player. Synchronization becomes
+observational rather than privileged: the device needs no API from the
+streaming service, no control of the playback software, and no knowledge of
+which device in the room is producing the sound. From its perspective the
+program is simply an acoustic process whose position can be inferred from
+evidence, in the same sense that a packet capture is evidence of a process
+that generated it.
+
+A practical implementation should not rely on continuous speech
+recognition, since translations rarely reproduce the spoken words
+literally and dialogue is often obscured by music. Audio fingerprinting is
+a better fit: short acoustic fingerprints identify characteristic regions
+of the reference recording despite moderate noise and the distortions
+introduced by speakers and rooms~\cite{wang2003,cano2005}. Once a position is established, the
+terminal can track it cheaply, \(\hat{\tau}(t+\Delta t) = \hat{\tau}(t) +
+\Delta t\), periodically checking predicted audio against newly observed
+audio and correcting drift or, on a large enough mismatch, reacquiring its
+position outright. Because playback is not necessarily continuous in
+practice, the terminal must also recognize discontinuities: a pause, a
+rewind, a skipped introduction, a change in playback speed, or an arbitrary
+seek. It therefore maintains not just an estimated timestamp but a small
+state \(X_t = (\hat{\tau}_t, c_t, r_t)\), tracking estimated position,
+confidence, and playback rate together.
+
+The confidence term matters more than it might first appear. A subtitle
+shown half a second late is a minor irritation; a subtitle confidently
+drawn from the wrong scene can disclose dialogue that has not happened yet.
+The terminal should therefore prefer silence to a speculative guess once
+confidence drops far enough:
+
+\[
+c_t < c_{\min} \quad\Longrightarrow\quad S(t) = \varnothing.
+\]
+
+This is the same rule encountered earlier in packet forensics, restated at
+a much smaller scale: insufficient evidence should produce acknowledged
+uncertainty, not an invented conclusion.
+
+The synchronizer and the display need not even share a machine. A small
+process performing the audio matching can publish its state over the local
+network as a short, human-readable record,
+
+\begin{verbatim}
+session:       7f31
+position:      00:47:18.420
+rate:          1.000
+confidence:    0.982
+cue:           614
+state:         playing
+\end{verbatim}
+
+\noindent and any device capable of rendering a web page can subscribe to
+it. Several displays can then follow the same program at once, one in
+English, one in Spanish, one showing a plain transcript with larger type or
+speaker labels for accessibility. The same architecture applies without
+change to media with no image at all: a podcast, a lecture, an audiobook,
+anything with a soundtrack and a written companion text.
+
+This example illustrates a broader principle of small-system design.
+Modern software generally assumes that a useful extension has to be
+integrated into the application that owns the primary experience, which in
+turn requires an API, a plugin interface, an account, or a vendor's
+cooperation. Observation is sometimes a workable alternative to
+integration. A microphone and a clock are enough to make the subtitle
+terminal a peripheral to a system that does not know the peripheral exists,
+forming a hypothesis about that system's hidden state, testing the
+hypothesis against further evidence, and exposing only what it can justify.
+This might be called \emph{unprivileged interoperability}: getting two
+systems to cooperate without either having been designed for the other, in
+exactly the sense that the packet analyzer of earlier sections cooperates
+with an application that never agreed to explain itself.
+
+The example is deliberately modest. Not every microprofessional experiment
+needs to become a platform or a standard. Sometimes its proper scale is an
+old tablet under a television, listening for what is playing, finding its
+place in it, and putting the words somewhere they no longer have to cover
+the film.
+
+\section{Conclusion: Securing the Small Things}
+
+Large systems attract security attention because their failure is expensive.
+Small systems deserve attention for a different reason: there are simply many
+more of them, and collectively they constitute a large share of the computing
+that actually happens. These systems are personal servers, experimental
+protocols, hobby operating systems, research scripts, home laboratories,
+abandoned utilities, and repositories that began as one thing and quietly
+grew their own network architecture along the way. Their maintainers will
+rarely have specialized departments behind them. What they will typically
+have is a packet capture, a test suite, a version history, a terminal, and
+perhaps one other person on the internet who understands why the project
+exists in the first place. Increasingly, they will also have access to tools
+capable of helping them inspect, test, rewrite, and reason about systems at a
+scale that would previously have required a team.
+
+This is the working territory of the microprofessional. Microsecurity is not
+enterprise security scaled down; it is a distinct mode of practice, defined
+by proximity between the defender and the whole system, by a willingness to
+rebuild components when their assumptions become inconvenient, and by a
+consistent discipline of distinguishing what the evidence actually supports
+from what a categorical alert would prefer to claim.
+
+Historically, the microprofessional's disadvantage relative to an
+organization was straightforward: one person is not a substitute for a
+hundred specialists. That asymmetry is beginning to shift, not because
+responsibility or verification can be delegated away from the operator, but
+because the individual can now cheaply instantiate temporary, narrow
+specialization on demand: a pass to examine a parser, a pass to generate
+adversarial fixtures, a pass to compare an implementation against its
+specification. This does not turn one person into a security operations
+center, since the operator remains the one who must interpret and stand
+behind the result. It does change the minimum scale at which sophisticated
+technical practice becomes economically viable, at almost exactly the
+moment software has become too complicated for the traditional lone
+programmer to hold in mind unaided.
+
+The old automobile magazine asked whether technological complexity had
+outrun the competence available to the ordinary garage, and history answered
+by building an ecology of expertise around the automatic transmission until
+the mismatch disappeared. Microsecurity asks a related question in the
+opposite direction: whether new tools can make something like the ordinary
+garage viable again at the scale of contemporary computing, without
+requiring every small system to acquire an enterprise of its own. Its
+guiding principle can be stated plainly: if an organization cannot support a
+security operations center, it can at least know what its own packets are
+doing.
+
+\appendix
+
+\section{A Formal Model and Wire Specification for the Session Fabric}
+
+The session fabric described in Section~7 can be given a concrete, if
+still experimental, specification. What follows is a lightweight
+datagram-oriented protocol, provisionally named the MicroSession Protocol
+(MSP), built directly over UDP and organized around the principle that
+logical session identity \(S\) is independent of any transient transport
+connection \(C\). The protocol is presented first informally, as a wire
+format, and then as a small formal model that states precisely what
+property the wire format is meant to provide.
+
+\subsection{Layering}
+
+\begin{verbatim}
++-------------------------------------------------------+
+|                Application Semantics                  |
+|  (STDIN, STDOUT, STDERR, SIGNAL, FILE, COMMAND, etc.)  |
++-------------------------------------------------------+
+|              MSP Multiplexing and Channels             |
+|         (channel-level sequence state and ACKs)        |
++-------------------------------------------------------+
+|                  MSP Session Layer                     |
+|   (session ID, transport migration, key material)      |
++-------------------------------------------------------+
+|                          UDP                            |
++-------------------------------------------------------+
+\end{verbatim}
+
+\subsection{Frame Header}
+
+Every MSP datagram opens with a fixed 24-byte header, followed by an
+optional channel-specific payload. The header consists of a one-byte magic
+and version field, a one-byte frame type, a 16-bit flags field, a 64-bit
+session identifier naming \(S\) independently of the client's current
+address, a 16-bit channel identifier, a 16-bit reserved field, a 32-bit
+per-channel sequence number, and a 32-bit cumulative acknowledgment number.
+These add to exactly 24 bytes,
+
+\[
+8+8+16+64+16+16+32+32 = 192\ \text{bits} = 24\ \text{bytes},
+\]
+
+with no padding required.
+
+Three flags carry most of the design's intent: an urgency flag marking a
+frame for immediate out-of-band delivery, such as an interrupt signal; an
+explicit acknowledgment-request flag; and a replay flag marking a frame as
+originating from historical buffer retransmission rather than live traffic.
+
+\subsection{Channels}
+
+Rather than interleaving all input and output into a single ordered stream,
+MSP segregates traffic by semantics and urgency. Reliability and ordering
+are treated as independent axes rather than a single bundled property,
+which matters for a channel like SIGNAL: losing a terminal resize or a
+heartbeat is harmless, since a later update supersedes it, but losing an
+interrupt is not. SIGNAL is therefore acknowledged, so a dropped
+\texttt{Ctrl-C} is retried rather than silently discarded, while remaining
+unordered, since one signal need not wait behind another:
+
+\begin{center}
+\begin{tabular}{@{}lllll@{}}
+\textbf{ID} & \textbf{Name} & \textbf{Reliability} & \textbf{Ordering} & \textbf{Purpose} \\
+\hline
+0x0000 & CONTROL   & reliable            & strict    & session lifecycle \\
+0x0001 & SIGNAL    & acknowledged        & unordered & process signals \\
+0x0002 & WINDOW    & unreliable, latest  & unordered & terminal resize \\
+0x0003 & HEARTBEAT & unreliable          & unordered & keepalive, RTT \\
+0x0010 & STDIN     & reliable            & strict    & keyboard input \\
+0x0011 & STDOUT    & reliable            & strict    & terminal output \\
+0x0012 & STDERR    & reliable            & strict    & error stream \\
+0x0020 & COMMAND   & reliable            & strict    & remote execution \\
+0x0030 & FILE      & reliable, windowed  & strict    & bulk transfer \\
+0x0040 & REPLAY    & unreliable          & dynamic   & historical resync \\
+\end{tabular}
+\end{center}
+
+Because SIGNAL frames occupy a separate channel from STDOUT, an interrupt
+does not participate in the reliable ordered stream carrying terminal
+output. MSP therefore avoids application-level head-of-line blocking
+between these semantic classes, although ordinary operating-system and
+network queuing can of course still delay either datagram, and SIGNAL's own
+acknowledgment policy is what protects it from silent loss, not its
+exemption from ordering.
+
+\subsection{Transport Migration}
+
+When a client changes networks, session continuity is maintained through a
+re-bind handshake rather than a new session:
+
+\begin{verbatim}
+Client (C2)                                    Server
+    |--- REBIND_REQ(session ID, nonce, MAC) ---->|
+    |                                            | validates MAC under
+    |                                            | the rebind key,
+    |                                            | updates S -> C2
+    |<-- REBIND_ACK(per-channel high ACKs) ------|
+    |                                            |
+    |========= session resumed ==================|
+\end{verbatim}
+
+The client authenticates a fresh nonce with a MAC under a key derived
+during the original session handshake; the server validates the MAC,
+rebinds \(S\) to the new address, and returns the highest acknowledged
+sequence number on each channel so that both endpoints can resynchronize by
+retransmitting only what the other side is missing.
+
+\subsection{Session Lifecycle}
+
+\begin{verbatim}
+[CLOSED] --(INIT)--> [HANDSHAKE] --(AUTH)--> [ACTIVE]
+                                                 |
+                                    (network drop or timeout)
+                                                 v
+                                          [REBIND_WAIT]
+\end{verbatim}
+
+Core frame types are \texttt{INIT} (request session creation),
+\texttt{HANDSHAKE} (ephemeral key exchange), \texttt{DATA} (channel
+payload), \texttt{ACK} (standalone acknowledgment), \texttt{HEARTBEAT},
+\texttt{REBIND\_REQ}, \texttt{REBIND\_ACK}, and \texttt{TERMINATE} (orderly
+teardown of \(S\)).
+
+\subsection{A Formal Session Model}
+
+The wire format above is one realization of a more general structure. A
+session can be represented as a tuple
+
+\[
+S = (\sigma,\ K,\ \mathcal{C},\ \mathcal{B},\ \mathcal{T},\ \ell),
+\]
+
+where \(\sigma \in \{0,1\}^{64}\) is the session identifier, \(K\) is
+session key material, \(\mathcal{C}\) is the set of logical channels,
+\(\mathcal{B}\) is the current transport binding, \(\mathcal{T}\) is
+retained session history, and \(\ell\) is the lifecycle state.
+
+The transport binding is deliberately not part of session identity. At
+time \(t\),
+
+\[
+\mathcal{B}_t = (\mathrm{addr}_{\mathrm{local}},\ \mathrm{addr}_{\mathrm{remote}},\ \mathrm{port}_{\mathrm{local}},\ \mathrm{port}_{\mathrm{remote}})
+\]
+
+may change while \(\sigma_{t^-} = \sigma_{t^+}\): migration is represented
+as \(\mathcal{B}_1 \rightarrow \mathcal{B}_2\), never as \(S_1 \rightarrow
+S_2\). This is the formal content of the earlier claim that \(S \neq C\).
+
+Each channel \(c_i \in \mathcal{C}\) is represented as
+
+\[
+c_i = (\iota_i,\ \rho_i,\ \omega_i,\ \pi_i,\ s_i,\ a_i,\ W_i,\ Q_i),
+\]
+
+where \(\iota_i\) is the channel identifier, \(\rho_i\) its reliability
+policy, \(\omega_i\) its ordering policy, \(\pi_i\) its priority, \(s_i\)
+its next transmit sequence number, \(a_i\) its highest acknowledged
+sequence number, \(W_i\) its retransmission window, and \(Q_i\) its pending
+delivery queue. The two policies range independently,
+
+\[
+\rho_i \in \{\mathrm{unreliable},\ \mathrm{acknowledged},\ \mathrm{reliable}\},
+\qquad
+\omega_i \in \{\mathrm{unordered},\ \mathrm{latest},\ \mathrm{ordered}\},
+\]
+
+so that, for instance, \((\rho_{\mathrm{SIGNAL}},\omega_{\mathrm{SIGNAL}}) =
+(\mathrm{acknowledged},\mathrm{unordered})\) while
+\((\rho_{\mathrm{STDOUT}},\omega_{\mathrm{STDOUT}}) =
+(\mathrm{reliable},\mathrm{ordered})\) and
+\((\rho_{\mathrm{WINDOW}},\omega_{\mathrm{WINDOW}}) =
+(\mathrm{unreliable},\mathrm{latest})\), the last of which means a later
+WINDOW event dominates an earlier one, \(w_j \succ w_i\) whenever \(j>i\),
+so retransmitting \(w_i\) after \(w_j\) has already arrived is unnecessary.
+
+A conventional stream transport induces a single total order
+\(m_1 \prec m_2 \prec \cdots \prec m_n\) over every byte it carries. MSP
+instead defines a channel-local order \(\prec_i\) for each channel, and
+therefore only a partial order over session events as a whole: two events
+\(e_a \in \mathrm{STDOUT}\) and \(e_b \in \mathrm{SIGNAL}\) are ordered
+relative to other events on their own channels, but neither
+\(e_a \prec_S e_b\) nor \(e_b \prec_S e_a\) is implied merely by
+transmission order. The protocol replaces unnecessary total ordering with
+the smallest ordering relation the application semantics actually require.
+
+\subsection{Delivery Invariants}
+
+For every reliable ordered channel \(c_i\), MSP should maintain the safety
+property
+
+\[
+\forall\, e_j, e_k \in c_i,\qquad j<k \ \Longrightarrow\ D(e_j) \leq D(e_k),
+\]
+
+where \(D(e)\) denotes the logical delivery time of event \(e\), together
+with exactly-once application delivery,
+
+\[
+\forall\, e,\qquad N_D(e) \leq 1,
+\]
+
+where \(N_D(e)\) is the number of times \(e\) is exposed to the
+application, even if the underlying datagram is received more than once:
+\(N_R(e) \geq 1\) does not imply \(N_D(e) > 1\). This distinction matters
+during migration, where retransmission is expected rather than exceptional.
+For an acknowledged SIGNAL event \(g\), the corresponding liveness property
+is
+
+\[
+\operatorname{sent}(g) \land \operatorname{network\ eventually\ available}
+\ \Longrightarrow\ \Diamond\,\operatorname{delivered}(g),
+\]
+
+subject to a finite retry policy or session expiration.
+
+\subsection{Migration Authentication}
+
+Let \(K_R\) be a rebind key derived from the original authenticated
+handshake. A rebind request generated at transport \(C_2\) contains
+
+\[
+R = (\sigma,\ n,\ C_2,\ \eta), \qquad
+\eta = \operatorname{MAC}_{K_R}(\sigma \,\|\, n \,\|\, C_2),
+\]
+
+where \(n\) is a fresh nonce. The server accepts the migration only if
+\(\operatorname{Verify}_{K_R}(\sigma \,\|\, n \,\|\, C_2, \eta) = 1\) and
+\(n \notin \mathcal{N}_{\mathrm{seen}}\), the second condition ruling out
+straightforward replay of a previously valid request. On acceptance,
+\(\mathcal{B}(S) \leftarrow C_2\) without touching \(\sigma\), the channel
+state, or the retained history.
+
+\subsection{Session Establishment and Migration}
+
+\begin{verbatim}
+Client                 MSP Server                 Application
+  |                         |                          |
+  |------ INIT -----------> |                          |
+  |<----- HANDSHAKE ------- |                          |
+  |------ AUTH -----------> |                          |
+  |                         |--- SESSION_OPEN -------> |
+  |<----- ACCEPT ---------- |                          |
+  |------ STDIN[n] -------> |--- STDIN[n] ----------> |
+  |<----- STDOUT[m] ------- |<-- STDOUT[m] -----------|
+  |------ SIGNAL[k] ------> |--- SIGNAL[k] ---------->|
+  |<----- ACK(k) ---------- |                          |
+\end{verbatim}
+
+Migration preserves the logical participant rather than replacing it:
+
+\begin{verbatim}
+Client/C1             Client/C2              MSP Server
+   |                      |                       |
+   |==== transport loss ==X                       |
+   |                      |-- REBIND_REQ -------> |
+   |                      |   sigma, nonce, MAC   |
+   |                      |<-- REBIND_ACK --------|
+   |                      |   ACK vector          |
+   |                      |-- missing frames ---->|
+   |                      |==== ACTIVE ===========|
+\end{verbatim}
+
+The significant relation is therefore \(\texttt{Session}\ 1
+\longrightarrow 0..{*}\ \texttt{TransportBinding}\), rather than a
+one-to-one identification of session and transport:
+
+\begin{verbatim}
++------------------------+
+|        Session         |
++------------------------+
+| sessionId : uint64     |
+| state : SessionState   |
+| keyMaterial : Keys     |
++------------------------+
+| bind(Transport)        |
+| rebind(Transport)      |
+| terminate()            |
++-----------+------------+
+            | 1
+            | 1..*
++-----------v------------+
+|        Channel         |
++------------------------+
+| channelId : uint16     |
+| reliability : Policy   |
+| ordering : Policy      |
+| priority : uint8       |
+| txSeq : uint32         |
+| rxAck : uint32         |
++------------------------+
+| send(Frame)            |
+| acknowledge(seq)       |
+| replay(fromSeq)        |
++------------------------+
+
+Session 1 -------- 0..* TransportBinding
+Session 1 -------- 1..* Channel
+Channel 1 -------- 0..* Frame
+\end{verbatim}
+
+This specification remains deliberately incomplete: it omits congestion
+control and a full security proof of the handshake, and a deployed
+implementation would need considerably more error handling than is shown
+here. Its purpose is narrower, to show that the informal claim \(S \neq C\)
+from Section~7 admits a concrete wire-level realization precise enough for
+the microprofessional to implement, break, and repair.
+
+\section{A State-Estimation Model for the Subtitle Terminal}
+
+The subtitle terminal described in Section~14 can likewise be given a more
+formal treatment, and doing so is worth the space for the same reason as
+Appendix~A: MSP reconstructs logical continuity across a changing
+transport, while the subtitle terminal reconstructs temporal continuity
+across a playback process it has no privileged interface to. The two
+appendices are two instances of the same method, one applied to a network
+session and the other to a hidden physical process inferred from sound.
+
+\subsection{The System as Partially Observed}
+
+The media player has an internal state unavailable to the terminal. Let the
+latent playback state be
+
+\[
+Z_t = (\tau_t,\ r_t,\ p_t,\ m_t),
+\]
+
+where \(\tau_t\) is the true media position, \(r_t\) is playback rate,
+\(p_t \in \{0,1\}\) indicates whether playback is paused, and \(m_t\)
+identifies the media object. The terminal does not observe \(Z_t\)
+directly. It receives only
+
+\[
+Y_t = \Phi\bigl(A_{\mathrm{room}}[t-w,\,t]\bigr),
+\]
+
+an acoustic fingerprint \(\Phi\) applied to a window of microphone audio of
+duration \(w\), and must estimate \(P(Z_t \mid Y_{0:t})\). The
+synchronization state introduced informally in Section~14,
+
+\[
+X_t = (\hat{m}_t,\ \hat{\tau}_t,\ \hat{r}_t,\ c_t,\ q_t),
+\]
+
+is best understood as a compressed summary of this posterior, not as the
+underlying playback state itself.
+
+\subsection{Prediction and Observation}
+
+During uninterrupted playback, \(\tau_t = \tau_{t-\Delta t} +
+r_{t-\Delta t}\Delta t + \epsilon_t\), where \(\epsilon_t\) is clock error
+and model drift, giving the prediction
+
+\[
+\hat{\tau}_{t\mid t-1} = \hat{\tau}_{t-\Delta t} + \hat{r}_{t-\Delta t}\Delta t.
+\]
+
+Paused playback has \(r_t \approx 0\) and thus \(\hat{\tau}_{t\mid t-1}
+\approx \hat{\tau}_{t-\Delta t}\), while a seek appears as a discontinuity,
+\(|\tau_t - \tau_{t^-}| \gg r_t \Delta t\), that invalidates local tracking
+and triggers a widened search.
+
+Let \(F(\tau)\) denote the reference fingerprint near position \(\tau\) and
+\(d_t(\tau) = d(Y_t, F(\tau))\) the distance between it and the observed
+fingerprint \(Y_t\). A simple observation likelihood is
+
+\[
+P(Y_t \mid \tau) \propto \exp\!\left(-\frac{d_t(\tau)^2}{2\sigma_A^2}\right),
+\]
+
+where \(\sigma_A\) absorbs acoustic corruption from the room, the
+microphone, and background noise, giving a maximum-likelihood estimate
+\(\hat{\tau}^{\mathrm{ML}}_t = \argmax_{\tau} P(Y_t \mid \tau) =
+\argmin_{\tau} d_t(\tau)\). A tracker combines this with the prior
+prediction through the usual recursion,
+
+\[
+P(\tau_t \mid Y_{0:t}) \propto P(Y_t \mid \tau_t)
+\int P(\tau_t \mid \tau_{t-1})\,P(\tau_{t-1} \mid Y_{0:t-1})\,d\tau_{t-1};
+\]
+
+a working prototype does not need the full Bayesian machinery, but the
+recursion states precisely what the heuristic confidence variable used
+elsewhere in this appendix is approximating~\cite{sarkka2013}.
+
+\subsection{Ambiguity and Confidence}
+
+A strong fingerprint match is not necessarily a unique one: repeated
+music, silence, credits, and recurring introductions can all produce
+several plausible candidate positions. If \(L_1 \geq L_2\) are the two
+strongest candidate likelihoods, one convenient ambiguity statistic is
+
+\[
+\gamma_t = \log\frac{L_1+\varepsilon}{L_2+\varepsilon}.
+\]
+
+A large \(\gamma_t\) means the best candidate is clearly separated from
+its nearest competitor; a small \(\gamma_t\) means the position is
+genuinely ambiguous regardless of how strong the match itself looks.
+Confidence should therefore depend jointly on match quality, uniqueness,
+and consistency with the prior estimate,
+
+\[
+c_t = g\bigl(L_1,\ \gamma_t,\ |\hat{\tau}_t - \hat{\tau}_{t\mid t-1}|\bigr),
+\]
+
+which is a meaningfully different quantity from raw fingerprint
+similarity. A confident and a merely well-matched estimate are not the
+same thing, and treating them as the same thing is precisely the mistake
+Section~5 warns against in the context of packet forensics.
+
+\subsection{Cue Selection and the Non-Disclosure Rule}
+
+Let the subtitle corpus be \(\mathcal{Q} = \{q_1,\ldots,q_N\}\), where
+\(q_i = (t_i^{\mathrm{start}}, t_i^{\mathrm{end}}, \lambda_i, x_i, \mu_i)\)
+gives each cue's interval, language \(\lambda_i\), text \(x_i\), and
+optional metadata \(\mu_i\) such as speaker identity. The active-cue
+function is
+
+\[
+Q(\tau,\lambda) = \bigl\{\, q_i \in \mathcal{Q} \mid
+t_i^{\mathrm{start}} \leq \tau < t_i^{\mathrm{end}} \land \lambda_i=\lambda \,\bigr\},
+\]
+
+but what the terminal actually renders is not simply \(Q\), because
+confidence constrains disclosure:
+
+\[
+D(X_t,\lambda) =
+\begin{cases}
+Q(\hat{\tau}_t,\lambda), & c_t \geq c_{\min}, \\[4pt]
+\varnothing, & c_t < c_{\min}.
+\end{cases}
+\]
+
+This turns the earlier prose rule into an explicit non-disclosure
+invariant, and makes precise what confidence is protecting against: not
+merely a wrong subtitle, but a subtitle that reveals dialogue ahead of
+where the viewer actually is. Writing \(\tau_{\max}^{\mathrm{shown}}(t)\)
+for the latest media time associated with text already shown, an ideal
+spoiler-safety property would be
+\(\tau_{\max}^{\mathrm{shown}}(t) \leq \tau_t + \delta\) for some small
+tolerance \(\delta\). Since \(\tau_t\) is hidden from the terminal, this
+cannot be guaranteed absolutely by an observational system; the practical
+requirement is instead probabilistic,
+
+\[
+P\bigl(\tau_{\max}^{\mathrm{shown}}(t) > \tau_t + \delta \mid Y_{0:t}\bigr) < \alpha,
+\]
+
+for a chosen risk threshold \(\alpha\). The synchronizer can be described
+as minimizing an asymmetric expected loss,
+
+\[
+\mathcal{L} = \lambda_{\mathrm{late}}E_{\mathrm{late}}
++ \lambda_{\mathrm{missing}}E_{\mathrm{missing}}
++ \lambda_{\mathrm{future}}E_{\mathrm{future}}
++ \lambda_{\mathrm{wrong}}E_{\mathrm{wrong}},
+\qquad
+\lambda_{\mathrm{future}} \gg \lambda_{\mathrm{missing}},
+\]
+
+which is the mathematical statement of the intuitive rule already given in
+Section~14: temporary silence is preferable to displaying dialogue from
+the future, because missing a cue is recoverable and revealing one is not.
+
+\subsection{Architecture}
+
+\begin{verbatim}
++-------------+        acoustic        +-------------------+
+| Media Source| ---------------------> | Microphone/Input  |
++-------------+                        +---------+---------+
+                                                |
+                                                v
+                                      +-------------------+
+                                      | Fingerprint Engine|
+                                      +---------+---------+
+                                                |
+                                                v
++----------------+                    +-------------------+
+| Reference Index| <----------------> | Synchronizer      |
++----------------+                    +---------+---------+
+                                                |
+                                  SyncState     |
+                                                v
+                                      +-------------------+
+                                      | Local State Bus   |
+                                      +----+---------+----+
+                                           |         |
+                           +---------------+         +---------------+
+                           v                                         v
+                  +----------------+                         +----------------+
+                  | Subtitle View  |                         | Transcript View|
+                  +----------------+                         +----------------+
+\end{verbatim}
+
+The important architectural boundary sits between inference and
+presentation. The synchronizer estimates media state; displays merely
+consume that estimate, and never participate in synchronization
+themselves:
+
+\begin{verbatim}
+Media       Microphone    Fingerprinter   Synchronizer   Display
+  |             |              |              |            |
+  |-- audio --->|              |              |            |
+  |             |-- window --->|              |            |
+  |             |              |-- matches -->|            |
+  |             |              |              |-- state -->|
+  |-- audio --->|              |              |            |
+  |             |-- window --->|              |            |
+  |             |              |-- local ---->|            |
+  |             |              |   match      |-- cue ---->|
+\end{verbatim}
+
+A seek produces a visibly different interaction, in which the cue is
+suppressed until confidence is regained:
+
+\begin{verbatim}
+Media       Fingerprinter      Synchronizer        Display
+  |               |                 |                |
+  |--- seek ------|---------------->|                |
+  |               |-- poor local -->|                |
+  |               |   match         |                |
+  |               |                 |-- suppress --->|
+  |               |                 |    cue          |
+  |               |<-- widen search-|                |
+  |               |-- new match --->|                |
+  |               |                 |-- resume ----->|
+\end{verbatim}
+
+\subsection{Synchronizer State Machine}
+
+The four conceptual states of Section~14 form a small transition system,
+\(\delta: \mathcal{S} \times \mathcal{E} \rightarrow \mathcal{S}\), with
+\(\mathcal{S} = \{U, A, T, R\}\) for UNKNOWN, ACQUIRED, TRACKING, and
+REACQUIRE:
+
+\begin{verbatim}
+                     +-----------+
+                     |  UNKNOWN  |
+                     +-----+-----+
+                           | unique match
+                           v
+                     +-----------+
+                     | ACQUIRED  |
+                     +-----+-----+
+                           | stable evidence
+                           v
+              +----->+-----------+
+              |      | TRACKING  |
+              |      +-----+-----+
+              |            | confidence lost
+              |            v
+              |      +-----------+
+              +------| REACQUIRE |
+             match   +-----------+
+\end{verbatim}
+
+with representative transitions
+
+\[
+\delta(U,\mathrm{uniqueMatch}) = A, \qquad
+\delta(A,\mathrm{stableMatch}) = T, \qquad
+\delta(T,\mathrm{confidenceLoss}) = R,
+\]
+\[
+\delta(R,\mathrm{uniqueMatch}) = A, \qquad
+\delta(R,\mathrm{failure}) = R.
+\]
+
+Note that \texttt{TRACKING} and \texttt{ACQUIRED} are reached by the same
+edge label, \(\mathrm{uniqueMatch}\), reflecting that reacquisition after a
+seek and initial acquisition are the same event from the synchronizer's
+point of view: both mean the system has just found a unique confident
+match against the reference index and has not yet accumulated the
+consecutive stable evidence needed to call itself \texttt{TRACKING}.
+
+\subsection{Thin and Independent Displays}
+
+The display protocol given informally in Section~14 has, in fact, two
+distinct forms, and the choice between them is a real design tradeoff
+rather than an implementation detail. In the \emph{independent} mode, the
+synchronizer publishes only position and cue identity, and each display
+holds its own copy of the subtitle corpus and looks up the corresponding
+text locally:
+
+\[
+\text{independent display}: \quad
+\text{synchronizer} \rightarrow (\text{position},\ \text{cue ID})
+\rightarrow \text{local subtitle corpus} \rightarrow \text{screen}.
+\]
+
+In the \emph{thin} mode, the synchronizer resolves the cue itself and
+publishes the rendered text directly:
+
+\[
+\text{thin display}: \quad
+\text{synchronizer} \rightarrow (\text{cue},\ \text{text}) \rightarrow \text{screen},
+\]
+
+for instance publishing a record such as
+
+\begin{verbatim}
+position:    2838.420
+confidence:  0.982
+cue:         614
+text.en:     Where are you going?
+text.es:     ¿Adónde vas?
+speaker:     MARIA
+state:       tracking
+\end{verbatim}
+
+The independent mode is more decentralized and keeps subtitle content off
+the network entirely; the thin mode makes almost any device capable of
+rendering a web page usable as a display, since it does not need to
+understand SRT, fingerprints, or even the identity of the film. Neither
+mode is more correct than the other; which one to use depends on whether
+the operator values decentralization or the ability to press arbitrary old
+hardware into service, and a real deployment can reasonably offer both.
+
+\subsection{From Subtitles to a Synchronization Bus}
+
+Once the system exports \((\hat{m}_t, \hat{\tau}_t, \hat{r}_t, c_t)\), any
+local application can synchronize itself to ambient media without
+privileged access to the player, and subtitles turn out to be only the
+first client of a more general primitive. A second display could just as
+easily show footnotes, a screenplay, speaker names, vocabulary glosses for
+a language learner, a lecture's bibliography, or a podcast's references,
+all driven by the same estimated position and confidence. The architecture
+this appendix has actually specified is therefore not
+\(\text{movie} \rightarrow \text{subtitles}\) but
+
+\[
+\text{ambient signal} \rightarrow \text{state estimator}
+\rightarrow \text{temporal state bus} \rightarrow
+\begin{cases}
+\text{subtitles},\\
+\text{translations},\\
+\text{transcripts},\\
+\text{annotations},\\
+\text{references}.
+\end{cases}
+\]
+
+The subtitle terminal remains the right name for the essay's purposes,
+since its motivating requirement, moving words off the film, is concrete
+enough to explain and build. But the underlying mechanism is general: an
+observational method for recovering enough hidden temporal state that
+independent systems can coordinate with an ambient process, and with one
+another, without either having been designed for the other. No component
+in this design requires privileged access to the media player. The
+complete system can consist of a microphone, an audio fingerprint index, a
+subtitle file, a synchronization process, and an ordinary web browser on a
+second screen, which is exactly the kind of experiment microsecurity is
+meant to make ordinary again.
+
+\begin{thebibliography}{9}
+
+\bibitem{jenkins1953}
+Jenkins, Allardyce. ``Beware of the Automatic Transmission.''
+\emph{Your Car: A Service Magazine for Auto Owners}, vol.~1, no.~1
+(October 1953). Your Car Publishing, Inc. Confirmed pagination
+pp.~6--7, 70; the feature opens on the immediately preceding,
+unnumbered page.
+
+\bibitem{nasir2026}
+Nasir, Hassam. ``Windows 11's built-in weather app hogs more than 1.2
+gigabytes of RAM just to tell the forecast.'' \emph{Tom's Hardware},
+2026. Reporting on testing originally conducted by \emph{Windows Latest}.
+
+\bibitem{wang2003}
+Wang, Avery. ``An Industrial-Strength Audio Search Algorithm.''
+\emph{Proceedings of the 4th International Conference on Music
+Information Retrieval (ISMIR)}, 2003.
+
+\bibitem{cano2005}
+Cano, Pedro, Eloi Batlle, Ton Kalker, and Jaap Haitsma.
+``A Review of Audio Fingerprinting.''
+\emph{Journal of VLSI Signal Processing}, vol.~41, no.~3 (2005),
+pp.~271--284.
+
+\bibitem{sarkka2013}
+S\"arkk\"a, Simo. \emph{Bayesian Filtering and Smoothing}.
+Cambridge University Press, 2013.
+
+\end{thebibliography}
+
+\end{document}

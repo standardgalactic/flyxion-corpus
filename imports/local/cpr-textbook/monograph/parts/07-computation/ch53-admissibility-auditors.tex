@@ -1,0 +1,134 @@
+% parts/07-computation/ch53-admissibility-auditors.tex
+\chapter{Admissibility Auditors}
+\label{ch:admissibility-auditors}
+
+\epigraph{%
+  An auditor does not generate. It verifies.
+  But verification is half of intelligence.%
+}{---}
+
+
+\begin{phenonote}
+There is usually someone or something whose job is
+to check whether a result is acceptable. The audit
+is not always after the fact. Often the expectation
+of the audit shapes the result from the beginning.
+The auditor is present in the room even when
+absent. What changes when audits become automatic,
+continuous, and invisible is not the fact of
+constraint but the texture of living inside it.
+\end{phenonote}
+
+\noindent
+An \keyterm{admissibility auditor} monitors system outputs and \parencite{sipser2012introduction}
+classifies them as admissible or not.
+This chapter develops the auditor formalism,
+proves the completeness-soundness tradeoff,
+and derives bounds on how auditor imperfection affects system reachability.
+
+\section{Auditor Definition and Properties}
+\label{sec:auditor-defn}
+
+\begin{definition}[Admissibility Auditor]
+\label{def:auditor}
+An \keyterm{admissibility auditor} for field $\mathcal{A}$
+is a function $\mathcal{AU}: \mathcal{Y} \to \{0,1\}$.
+It is:
+\begin{itemize}[nosep]
+  \item \textbf{Sound}: $\mathcal{AU}(y) = 1 \Rightarrow y \in \mathcal{A}$
+        (no false admissions);
+  \item \textbf{Complete}: $y \in \mathcal{A} \Rightarrow \mathcal{AU}(y) = 1$
+        (no false rejections).
+\end{itemize}
+\end{definition}
+
+\begin{theorem}[Auditor Completeness-Soundness Tradeoff]
+\label{thm:auditor-cs}
+For decidable $\mathcal{A}$, there exists a sound and complete auditor:
+$\mathcal{AU} = \mathbf{1}[\cdot \in \mathcal{A}]$.
+For undecidable $\mathcal{A}$ (e.g., semantic correctness of natural language),
+no computable auditor can be both sound and complete simultaneously.
+\end{theorem}
+
+\begin{proof}
+If $\mathcal{A}$ is decidable, the characteristic function is computable,
+giving a sound and complete auditor.
+If $\mathcal{A}$ is undecidable,
+there is no algorithm that correctly classifies all inputs:
+by Rice's theorem, any non-trivial semantic property of programs is undecidable.
+An auditor that is sound must sometimes reject admissible outputs
+(false rejections); one that is complete must sometimes accept inadmissible ones. \qed
+\end{proof}
+
+\section{Auditor Imperfection and Reachability}
+\label{sec:auditor-reachability}
+
+\begin{proposition}[False Rejection Rate and Reachability]
+\label{prop:false-rejection-reach}
+Let $\mathcal{AU}$ be an auditor with false rejection rate $\epsilon_R$
+(fraction of admissible outputs incorrectly rejected):
+$\epsilon_R = P(\mathcal{AU}(y) = 0 \mid y \in \mathcal{A})$.
+The effective reachability under $\mathcal{AU}$ is:
+\[
+  \mathcal{V}_R^{\mathcal{AU}}(x,T)
+  = (1-\epsilon_R)\,\mathcal{V}_R(x,T).
+\]
+\end{proposition}
+
+\begin{proof}
+The auditor accepts a fraction $(1-\epsilon_R)$ of admissible outputs.
+The effective reachable set is $\{y \in \mathcal{R}(x,T): \mathcal{AU}(y) = 1\}$,
+which has measure $(1-\epsilon_R)\mu(\mathcal{R}(x,T))$ under a uniform error model. \qed
+\end{proof}
+
+\section{Auditor Composition}
+\label{sec:auditor-composition}
+
+\begin{proposition}[Auditor Intersection]
+If $\mathcal{AU}_1$ and $\mathcal{AU}_2$ audit fields $\mathcal{A}_1$ and $\mathcal{A}_2$
+with false rejection rates $\epsilon_1$ and $\epsilon_2$,
+then $\mathcal{AU}_{1\wedge 2}(y) = \mathcal{AU}_1(y) \wedge \mathcal{AU}_2(y)$
+audits $\mathcal{A}_1 \cap \mathcal{A}_2$ with false rejection rate
+$\le \epsilon_1 + \epsilon_2$.
+\end{proposition}
+
+\begin{proof}
+$\mathcal{AU}_{1\wedge 2}(y) = 1$ iff $\mathcal{AU}_1(y) = 1$ and $\mathcal{AU}_2(y) = 1$.
+If $y \in \mathcal{A}_1 \cap \mathcal{A}_2$,
+then by soundness of each auditor: $\mathcal{AU}_i(y) = 1$ for $i=1,2$,
+so $\mathcal{AU}_{1\wedge 2}(y) = 1$ (no false rejections for $\mathcal{A}_1 \cap \mathcal{A}_2$).
+For the false rejection rate:
+$P(\mathcal{AU}_{1\wedge 2} = 0 \mid y \in \mathcal{A}_1 \cap \mathcal{A}_2)
+= P(\mathcal{AU}_1 = 0 \text{ or } \mathcal{AU}_2 = 0 \mid y \in \mathcal{A}_1 \cap \mathcal{A}_2)
+\le \epsilon_1 + \epsilon_2$ by the union bound. \qed
+\end{proof}
+
+This suggests a modular approach to auditing:
+build specialised auditors for tractable sub-constraints
+and compose them via conjunction.
+
+\section*{Exercises}
+
+\begin{enumerate}[label=\textbf{53.\arabic*.}, leftmargin=3em]
+
+\item
+Design a sound auditor for mathematical proof correctness.
+Why can it not be complete?
+What is its false rejection rate for typical proof assistants?
+
+\item
+Prove that a generator-auditor pair (generate then reject)
+is a CPA (\chref{ch:cpa}) iff the auditor is sound.
+
+\item
+An LLM safety filter is an auditor for $\mathcal{A}_{\rm safe}$.
+If it has false rejection rate 5\% (refuses 5\% of safe requests)
+and false admission rate 0.1\% (admits 0.1\% of unsafe outputs),
+compute the effective reachability reduction for safe users.
+
+\item
+Show that the composition of a sound generator with a complete auditor
+is equivalent to a CPA.
+When does the combination fail to be a CPA?
+
+\end{enumerate}

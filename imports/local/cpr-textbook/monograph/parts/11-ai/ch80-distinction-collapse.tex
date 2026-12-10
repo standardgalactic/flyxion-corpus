@@ -1,0 +1,137 @@
+% parts/11-ai/ch80-distinction-collapse.tex
+\chapter{Distinction Collapse in LLMs}
+\label{ch:distinction-collapse}
+
+\epigraph{%
+  Hallucination is what happens when the fiber
+  collapses to a centroid that is nowhere.%
+}{---}
+
+
+\begin{phenonote}
+You cannot tell from the output that a
+distinction has been lost. The system produces
+something fluent, something that resembles
+a valid answer, and you have to know in advance
+that the distinction existed to notice it is
+gone. This is why hallucination is hard to
+detect in real time. The absence of a
+distinction looks identical to its presence
+from the outside, until you try to act on
+the answer.
+\end{phenonote}
+
+\noindent
+The Projection-Collapse Principle predicts that LLMs
+will conflate distinct semantic states that project to the same latent region.
+This chapter formalises LLM hallucination \parencite[cf.][]{bender2021dangers,goodfellow2016deep} as distinction collapse
+and derives quantitative predictions about hallucination rates.
+
+\section{Hallucination as Fiber Centroid}
+\label{sec:hallucination-centroid-full}
+
+\figAIProjection
+
+
+\begin{theorem}[Hallucination as Fiber Centroid]
+\label{thm:hallucination-centroid-full}
+An LLM hallucinates about concept $c$ when the latent representation
+$z = \compress_{\rm LLM}(c)$ lies in a region where the fiber
+$\compress_{\rm LLM}^{-1}(z)$ contains multiple disconnected semantic components
+$\{C_1, C_2, \ldots, C_k\}$ with $C_i \cap C_j = \emptyset$.
+The generated output corresponds to the centroid
+$\hat c = \sum_i p_i c_i^*$ (probability-weighted average),
+which satisfies $\hat c \notin \bigcup_i C_i$ —
+a non-existent concept.
+\end{theorem}
+
+\begin{proof}
+See \propref{prop:fiber-error}(iii): disconnected fibers yield centroids outside the fiber.
+The LLM's minimum-error reconstruction is the conditional mean under the latent distribution,
+which equals the centroid for disconnected Gaussian mixture components.
+Since the centroid lies outside all components, it corresponds to no real concept. \qed
+\end{proof}
+
+\section{Hallucination Rates and Fiber Entropy}
+\label{sec:hallucination-rates}
+
+\begin{proposition}[Hallucination Rate Bound]
+\label{prop:hallucination-rate}
+The hallucination rate $H_{\rm rate}$ of an LLM on a task
+is bounded below by the average fiber entropy of the task's
+concept representations:
+\[
+  H_{\rm rate} \ge C \cdot \E[\Lambda(m)] \ge C \cdot \E[f(\kappa_{\pi}(m))],
+\]
+where $C > 0$ depends on the task's tolerance for semantic confusion.
+Tasks with high average fiber entropy will necessarily have high hallucination rates
+regardless of the model's other capabilities.
+\end{proposition}
+
+\begin{proof}
+The hallucination rate is the probability that the generated output
+$\hat y = \reconstruct(\compress(x))$ is not in the admissibility field $\mathcal{A}_{\rm fact}$:
+$H_{\rm rate} = P(\hat y \notin \mathcal{A}_{\rm fact})$.
+By the Fiber Error Proposition (\propref{prop:fiber-error}(iii)):
+for a fiber with $k$ disconnected components,
+the probability that the centroid output falls outside
+all components is at least $1 - 1/k \ge \Lambda(m)/(1+\Lambda(m))$.
+Averaging over the distribution of semantic queries $m$:
+$H_{\rm rate} \ge C \cdot \E[\Lambda(m)]$.
+The second inequality follows from the Reconstruction Error Bound:
+$\E[\Lambda(m)] \ge C' \E[f(\kappa_\pi(m))]$
+where $f$ is an increasing function of fiber curvature. \qed
+\end{proof}
+
+\section{Mitigation Strategies as Fiber Reduction}
+\label{sec:hallucination-mitigation}
+
+Each major hallucination mitigation strategy is a fiber reduction:
+
+\paragraph{Retrieval-augmented generation (RAG).}
+Retrieved documents constrain the fiber to histories consistent with the retrieved content.
+$|\mathcal{F}_{\rm RAG}(z)| \le |\mathcal{F}_{\rm base}(z)|$.
+
+\paragraph{Chain-of-thought prompting.}
+Each reasoning step narrows the fiber for the next step
+(\thmref{thm:cot-anti-collapse-full}).
+
+\paragraph{Self-consistency.}
+Majority voting over multiple samples reduces effective fiber size
+by selecting the centroid of the \emph{most common} fiber component
+rather than the overall centroid.
+
+\paragraph{Fine-tuning on verified facts.}
+RLHF on factual accuracy trains the model to narrow fibers
+in the direction of factual precision.
+
+\section*{Exercises}
+
+\begin{enumerate}[label=\textbf{80.\arabic*.}, leftmargin=3em]
+
+\item
+``The capital of Australia is Sydney.''
+Model this as a distinction collapse:
+the fiber $\compress_{\rm LLM}^{-1}(\text{``capital of Australia''})$
+contains both Canberra (correct) and Sydney (largest city).
+What fiber-reduction strategy would most reliably correct this?
+
+\item
+Hallucinations about obscure entities (rare people, places, concepts)
+are more common than hallucinations about common entities.
+Explain this using fiber entropy:
+what makes rare entities' fibers larger?
+
+\item
+Show that the hallucination rate prediction
+$H_{\rm rate} \ge C\cdot\E[\Lambda(m)]$
+is consistent with empirical findings that
+larger models have lower hallucination rates.
+What does the scaling imply about $\Lambda(m)$ as a function of model size?
+
+\item
+Design a benchmark for measuring $\E[\Lambda(m)]$ directly
+for a given LLM.
+Describe the experimental protocol and identify potential confounds.
+
+\end{enumerate}

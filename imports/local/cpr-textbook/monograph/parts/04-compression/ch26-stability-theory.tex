@@ -1,0 +1,247 @@
+% parts/04-compression/ch26-stability-theory.tex
+\chapter{Stability Theory}
+\label{ch:stability-theory}
+
+\epigraph{%
+  A stable compression is one where
+  nearby histories produce nearby records,
+  and nearby records produce nearby reconstructions.%
+}{---}
+
+
+\begin{phenonote}
+Some things remain roughly themselves under pressure.
+Others splinter at the first disturbance. Stability is not
+rigidity --- a rigid thing can shatter precisely because it
+refuses to yield. A stable thing absorbs perturbation without
+losing its essential character. The question of which kind
+any given thing is matters most at the moment when it is
+actually being disturbed.
+\end{phenonote}
+
+\noindent
+Sufficient compression (\chref{ch:sufficient-statistics})
+and reconstruction (\chref{ch:reconstruction-operators})
+are existence results. \parencite{cover2006elements}
+Stability theory asks the quantitative question:
+how sensitive is reconstruction to perturbation?
+The load-bearing proof bounds truncation error
+when higher-order historical interactions decay,
+formalising the intuition that systems with fading memory
+can be reliably compressed and reconstructed.
+
+% ── 26.1 ─────────────────────────────────────────────────────
+\section{Lipschitz Stability}
+\label{sec:lipschitz-stability}
+
+\begin{definition}[Stable Compression]
+\label{def:stable-compression}
+A compression $\compress: \Gamma \to \mathcal{Z}$ is \keyterm{Lipschitz stable}
+with constant $L$ if
+\[
+  d_{\mathcal{Z}}(\compress(\gamma_1), \compress(\gamma_2))
+  \le L\, d_{\Gamma}(\gamma_1, \gamma_2)
+  \quad \forall\, \gamma_1, \gamma_2 \in \Gamma.
+\]
+A reconstruction $\reconstruct: \mathcal{Z} \to \Gamma$ is Lipschitz stable
+with constant $M$ if
+$d_{\Gamma}(\reconstruct(z_1), \reconstruct(z_2)) \le M\, d_{\mathcal{Z}}(z_1, z_2)$.
+\end{definition}
+
+\begin{proposition}[Stability Composition]
+\label{prop:stability-composition}
+If $\compress$ is Lipschitz stable with constant $L$
+and $\reconstruct$ is Lipschitz stable with constant $M$,
+then the end-to-end map $\reconstruct\circ\compress$ satisfies:
+\[
+  d_{\Gamma}((\reconstruct\circ\compress)(\gamma_1),
+           (\reconstruct\circ\compress)(\gamma_2))
+  \le ML\, d_{\Gamma}(\gamma_1, \gamma_2).
+\]
+The system is end-to-end stable with constant $ML$.
+\end{proposition}
+
+\begin{proof}
+Let $\compress_1, \compress_2$ have stability bounds $B_1, B_2$ respectively.
+For perturbations $\delta\gamma$ and $\delta\gamma'$ in the respective domains:
+$d(\compress_1(\gamma+\delta), \compress_1(\gamma)) \le B_1 \|\delta\|$
+and $d(\compress_2(z+\epsilon), \compress_2(z)) \le B_2 \|\epsilon\|$.
+For the composition, setting $\epsilon = \compress_1(\gamma+\delta) - \compress_1(\gamma)$:
+$d((\compress_2 \circ \compress_1)(\gamma+\delta), (\compress_2 \circ \compress_1)(\gamma))
+\le B_2 B_1 \|\delta\|$.
+Hence the composition has stability bound $B_1 B_2$. \qed
+\end{proof}
+
+% ── 26.2 ─────────────────────────────────────────────────────
+\section{The Truncation Stability Bound}
+\label{sec:truncation-stability}
+
+Many natural compression schemes truncate a history
+at depth $D$: they keep only the last $D$ time steps
+or the first $D$ terms of a decomposition.
+
+\begin{definition}[Decaying Interaction Model]
+\label{def:decaying-interaction}
+A history $\gamma$ is said to have
+\keyterm{decaying higher-order interactions}
+with coefficients $(\alpha_k)_{k\ge 1}$
+if its contribution from order-$k$ temporal correlations
+has magnitude bounded by $\alpha_k$,
+with $\sum_{k=1}^\infty \alpha_k < \infty$.
+\end{definition}
+
+\begin{theorem}[Truncation Stability Bound]
+\label{thm:truncation-stability}
+Let $\compress_D$ denote the compression that retains
+only the first $D$ interaction orders.
+Under the decaying interaction model,
+the reconstruction error from depth-$D$ truncation satisfies:
+\[
+  \bigl\|\gamma - \reconstruct(\compress_D(\gamma))\bigr\|
+  \;\le\;
+  \sum_{k > D} \alpha_k.
+\]
+The error is bounded by the tail sum of the interaction decay coefficients.
+\end{theorem}
+
+\begin{proof}
+Write $\gamma = \gamma_D + \gamma_{>D}$
+where $\gamma_D$ contains contributions from orders $k \le D$
+and $\gamma_{>D}$ contains contributions from orders $k > D$.
+
+Since $\compress_D$ projects onto the first $D$ orders,
+$\compress_D(\gamma) = \compress_D(\gamma_D)$
+(the high-order components are discarded).
+
+The reconstruction $\reconstruct(\compress_D(\gamma))$
+can only recover $\gamma_D$:
+$\reconstruct(\compress_D(\gamma)) = \gamma_D$.
+
+Therefore:
+\[
+  \|\gamma - \reconstruct(\compress_D(\gamma))\|
+  = \|\gamma - \gamma_D\|
+  = \|\gamma_{>D}\|
+  \le \sum_{k>D} \|\text{order-}k\text{ component}\|
+  \le \sum_{k>D} \alpha_k. \qed
+\]
+\end{proof}
+
+\begin{corollary}[Fading Memory Implies Stable Compression]
+\label{cor:fading-memory}
+If $\alpha_k \to 0$ faster than any polynomial
+(e.g., $\alpha_k = e^{-\beta k}$ for $\beta > 0$),
+then $\sum_{k>D}\alpha_k \to 0$ exponentially fast.
+In this case, finite-depth compression is uniformly close
+to infinite-depth compression.
+The system has \keyterm{fading memory}:
+distant past has negligible influence on present behaviour.
+\end{corollary}
+
+\begin{proof}
+Fading memory means the influence of history at lag $k$ decays as $\alpha^k$
+with $\alpha < 1$.
+The Lipschitz constant for the $k$-th order contribution to $\compress$
+is $\le C\alpha^k$.
+Summing over all lags: total Lipschitz constant $\le C\sum_{k=0}^\infty \alpha^k = C/(1-\alpha) < \infty$.
+By the stability theorem (\thmref{thm:truncation-stability}),
+bounded Lipschitz constant implies bounded truncation error,
+which is precisely the stability condition. \qed
+\end{proof}
+
+% ── 26.3 ─────────────────────────────────────────────────────
+\section{Structural Stability of Compression Schemes}
+\label{sec:structural-stability}
+
+Beyond truncation, we ask: what happens when the compression
+scheme itself is perturbed?
+
+\begin{definition}[Structurally Stable Compression]
+\label{def:structural-stability}
+A compression $\compress$ is \keyterm{structurally stable}
+if for any $\epsilon > 0$ there exists $\delta > 0$
+such that any compression $\compress'$ with
+$\sup_{\gamma} d_{\mathcal{Z}}(\compress(\gamma),\compress'(\gamma)) < \delta$
+yields reconstruction error:
+\[
+  \sup_{\gamma} \|\reconstruct'(\compress'(\gamma)) - \reconstruct(\compress(\gamma))\|
+  < \epsilon.
+\]
+\end{definition}
+
+\begin{proposition}[Lipschitz Stability Implies Structural Stability]
+\label{prop:lipschitz-implies-structural}
+If both $\compress$ and $\reconstruct$ are Lipschitz stable
+(with constants $L$ and $M$ respectively),
+then the system is structurally stable with
+$\delta = \epsilon / M$.
+\end{proposition}
+
+\begin{proof}
+$\|\reconstruct'(\compress'(\gamma)) - \reconstruct(\compress(\gamma))\|
+\le M d_{\mathcal{Z}}(\compress'(\gamma), \compress(\gamma)) < M\delta = \epsilon$. \qed
+\end{proof}
+
+% ── 26.4 ─────────────────────────────────────────────────────
+\section{Applications}
+\label{sec:stability-applications}
+
+\paragraph{Memory systems.}
+The truncation bound says:
+if the relevance of past events decays geometrically,
+then a fixed-depth memory (LRU cache, hippocampal trace)
+loses at most an exponentially small amount of query-relevant information.
+This justifies finite-window attention mechanisms:
+for queries about the present,
+a window of size $D = O(\beta^{-1}\log(1/\epsilon))$
+suffices.
+
+\paragraph{Scientific models.}
+A physical model that truncates higher-order corrections
+(perturbation theory in QFT, Taylor expansions in mechanics)
+is stable precisely when the interaction series converges.
+The truncation bound gives a rigorous certificate:
+if the $k$-th order contribution to the scattering amplitude
+decays as $\alpha_k = g^k$ with $|g| < 1$ (coupling constant),
+then $D$-th order perturbation theory has error $\le g^{D+1}/(1-g)$.
+
+\paragraph{Institutional memory.}
+Laws and precedents compress institutional history.
+The truncation bound says:
+if the influence of past decisions on present admissibility
+decays with depth $D$ (e.g., precedents older than $D$ years
+have weight $\le \alpha_D$),
+then a finite-depth legal memory is a stable compression.
+The stability of common law systems depends on this decay.
+
+\section*{Exercises}
+
+\begin{enumerate}[label=\textbf{26.\arabic*.}, leftmargin=3em]
+
+\item
+Let $\gamma \in \R^{\N}$ be an infinite sequence
+and $\alpha_k = r^k$ for $r \in (0,1)$.
+Compute the truncation error $\sum_{k>D}\alpha_k$
+and find the smallest $D$ guaranteeing error $\le\epsilon$.
+
+\item
+Show that the truncation bound is tight:
+construct a history $\gamma$ and interaction model $(\alpha_k)$
+such that the reconstruction error equals $\sum_{k>D}\alpha_k$ exactly.
+
+\item
+Prove that for the context window in a transformer
+(with window size $D$),
+the attention mechanism is a Lipschitz stable compression
+under the $L^\infty$ metric on token sequences,
+with Lipschitz constant $L = 1$.
+(Use the contractiveness of softmax attention.)
+
+\item
+Define the \emph{memory depth} of a cognitive or institutional system
+as the smallest $D$ such that $\sum_{k>D}\alpha_k < \epsilon$
+for some tolerance $\epsilon$.
+Argue that memory depth is an invariant of the system's
+constraint structure, not merely an engineering parameter.
+
+\end{enumerate}

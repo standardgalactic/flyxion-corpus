@@ -1,0 +1,152 @@
+% parts/07-computation/ch54-repair-operators. tex
+\chapter{Repair Operators in Computation}
+\label{ch:repair-operators-comp}
+
+\epigraph{%
+  Error correction is repair.
+  Debugging is repair.
+  Every fault-tolerant system is a repair system.%
+}{---}
+
+
+\begin{phenonote}
+Every system breaks in characteristic ways. The breaks
+are not random; they follow the structure of the
+system and the structure of the stresses applied to it.
+Knowing how something breaks is part of knowing
+what it is. The repair process reveals the same
+thing: you cannot fix what you do not understand,
+and fixing it teaches you what you were not
+understanding before.
+\end{phenonote}
+
+\noindent
+Chapter~\ref{ch:repair-theory} developed repair operators abstractly.
+This chapter instantiates them in computation:
+error-correcting codes, software exception handling,
+and distributed consensus are all repair operators
+on computational state spaces.
+
+\section{Error-Correcting Codes as Repair Operators}
+\label{sec:ecc-repair}
+
+\begin{definition}[Error-Correcting Code as Repair]
+\label{def:ecc-repair}
+An \keyterm{error-correcting code} $(n,k,d)$ is a repair operator
+$\repair_{\rm ecc}: \{0,1\}^n \to \{0,1\}^k$
+on the computational state space $\mathcal{X}_{\rm bit} = \{0,1\}^n$
+with admissibility field $\mathcal{A}_{\rm code} \subseteq \{0,1\}^n$
+(the set of valid codewords).
+$\repair_{\rm ecc}(x)$ maps any received word $x$
+to the nearest valid codeword.
+\end{definition}
+
+\begin{theorem}[ECC Repair Convergence]
+\label{thm:ecc-repair}
+For a code with minimum Hamming distance $d \ge 2t+1$,
+the repair operator $\repair_{\rm ecc}$ corrects any $t$-error pattern
+and satisfies:
+$\mathcal{V}_R(\repair_{\rm ecc}(x), T) \ge \mathcal{V}_R(x, T)$
+for all $x$ within Hamming distance $t$ of a valid codeword.
+\end{theorem}
+
+\begin{proof}
+For $x$ within distance $t$ of codeword $c$,
+$\repair_{\rm ecc}(x) = c \in \mathcal{A}_{\rm code}$.
+The reachability volume from a valid codeword is the full computational reachability.
+The reachability volume from an error-corrupted word is restricted
+(some computations are undefined for corrupted inputs).
+Therefore $\mathcal{V}_R(c,T) \ge \mathcal{V}_R(x,T)$. \qed
+\end{proof}
+
+\section{Exception Handling as Boundary Repair}
+\label{sec:exception-handling}
+
+\begin{proposition}[Exception as Boundary Detection]
+\label{prop:exception-boundary-detection}
+A \texttt{try}/\texttt{catch} block in an exception-handling system
+implements:
+\begin{itemize}[nosep]
+  \item \texttt{try}: admissibility-preserving execution within $\mathcal{A}_{\rm comp}$;
+  \item \texttt{throw}: detection of a boundary crossing $x \notin \mathcal{A}_{\rm comp}$;
+  \item \texttt{catch}: a repair operator $\repair_{\rm catch}$ that
+        returns the computation to an admissible state.
+\end{itemize}
+Together they implement conditions (ii) and (iii)
+of the Synthetic Cognition Criterion (\thmref{thm:synthetic-cognition-criterion}).
+\end{proposition}
+
+\begin{proof}
+An exception $e$ fires when the system's state $x$ violates
+a condition $C$ (the admissibility constraint of the try-block).
+Formally, the exception is triggered when
+$x \notin \mathcal{A}_{\rm try} = \{x : C(x) = \texttt{true}\}$,
+i.e., when $x \in \partial\mathcal{A}_{\rm try}$ or $x \notin \mathcal{A}_{\rm try}$.
+The exception handler implements $\repair_{\rm except}$:
+it maps the inadmissible state back into $\mathcal{A}_{\rm try}$
+(or into a recovery state).
+Exception handling is therefore the programmatic repair operator. \qed
+\end{proof}
+
+\section{Distributed Consensus as Collective Repair}
+\label{sec:distributed-consensus-repair}
+
+\begin{theorem}[Computational Repair Convergence]
+\label{thm:computational-repair}
+A fault-tolerant distributed system with $n$ nodes,
+fault rate $\lambda_{\rm fault}$,
+and collective repair operators $\{\repair_i\}$
+converges to a stable execution state $x^*$ (the repair fixed point)
+with probability $1$, provided:
+\[
+  \sum_i \bigl(\mathcal{V}_R(\repair_i(x),T) - \mathcal{V}_R(x,T)\bigr)
+  > \lambda_{\rm fault} \cdot \mathcal{V}_R(x,T).
+\]
+\end{theorem}
+
+\begin{proof}
+Model faults as downward perturbations of reachability volume
+at rate $\lambda_{\rm fault}$.
+Repair operators produce upward corrections.
+The net reachability drift is positive when the sum of repair expansions
+exceeds the fault-induced contraction.
+By \thmref{thm:repair-convergence},
+monotone reachability expansion on a compact state space converges. \qed
+\end{proof}
+
+\begin{insight}[The Byzantine Generals Problem]
+The Byzantine Generals Problem asks:
+can $n$ generals reach consensus when up to $f$ are traitors?
+In CPR terms: the collective repair operator must expand
+the consensus reachability despite $f$ nodes applying anti-repair.
+The classical result ($n > 3f$) is the condition under which
+the net reachability expansion is positive despite Byzantine damage. 
+\end{insight}
+
+\section*{Exercises}
+
+\begin{enumerate}[label=\textbf{54.\arabic*.}, leftmargin=3em]
+
+\item
+For Hamming(7,4) code, compute:
+(a) the admissibility field $\mathcal{A}_{\rm code}$;
+(b) the repair operator $\repair_{\rm ecc}$;
+(c) the reachability expansion from a single-error word to its codeword.
+
+\item
+Model RAID-5 disk redundancy as a repair operator.
+What is the admissibility field? For what fault patterns
+does the repair satisfy \thmref{thm:ecc-repair}?
+
+\item
+Prove that the Paxos distributed consensus protocol
+satisfies the conditions of \thmref{thm:computational-repair}
+for crash failures (but not Byzantine failures).
+
+\item
+Design a self-healing key-value store using the repair algebra:
+specify $\mathfrak{R}$ (the set of repair operators),
+the trigger policy $\tau$ (which repair to apply in each state),
+and characterise the repair fixed point.
+
+\end{enumerate}

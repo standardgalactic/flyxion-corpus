@@ -1,0 +1,123 @@
+% parts/07-computation/ch49-constraint-preserving-arch. tex
+\chapter{Constraint-Preserving Architectures}
+\label{ch:cpa}
+
+\epigraph{%
+  Safety is not a filter applied after generation.
+  It is the admissibility field within which generation occurs.%
+}{---}
+
+
+\begin{phenonote}
+A system that can do anything is less useful than a
+system that can do the right things reliably. The
+constraints are not a limitation on the architecture;
+they are part of what makes it trustworthy. You
+want a calculator that refuses to return a negative
+result for a sum of squares --- not because it cannot
+compute negative numbers but because producing one
+here means something has gone wrong, and you want
+the system to know that.
+\end{phenonote}
+
+\noindent
+A \keyterm{constraint-preserving architecture} (CPA) is a computational system
+whose outputs are guaranteed to lie within a specified admissibility field,
+not by post-hoc filtering but by structural design.
+The Nagumo condition (\defref{def:nagumo}) provides the key criterion.
+
+\section{CPA Definition and Characterisation}
+\label{sec:cpa-defn}
+
+\begin{definition}[Constraint-Preserving Architecture]
+\label{def:cpa}
+A computational map $f_{\theta}: \mathcal{X} \to \mathcal{Y}$
+is a \keyterm{CPA} with respect to admissibility field $\mathcal{A}_{\mathcal{Y}}$
+if $f_{\theta}(x) \in \mathcal{A}_{\mathcal{Y}}$ for all $x \in \mathcal{A}_{\mathcal{X}}$.
+\end{definition}
+
+\begin{theorem}[CPA via Nagumo]
+\label{thm:cpa-nagumo}
+A differentiable map $f_{\theta}$ is a CPA iff for every $y \in \partial\mathcal{A}_{\mathcal{Y}}$
+and every $x$ with $f_{\theta}(x) = y$:
+\[
+  Df_{\theta}(x) \cdot v \cdot \mathbf{n}(y) \le 0
+\]
+for all admissible tangent directions $v \in T_x\mathcal{A}_{\mathcal{X}}$,
+where $\mathbf{n}(y)$ is the outward normal at $y$.
+\end{theorem}
+
+\begin{proof}
+By \thmref{thm:admissibility-flow}: the Nagumo condition
+$\mathbf{n}(y) \cdot \dot y \le 0$ ensures the output trajectory
+cannot cross $\partial\mathcal{A}_{\mathcal{Y}}$ outward.
+Since $\dot y = Df_{\theta} \cdot v$, the condition follows. \qed
+\end{proof}
+
+\section{CPA Constructions}
+\label{sec:cpa-constructions}
+
+Three practical CPA constructions:
+
+\paragraph{Projection CPA.}
+Post-compose $f_{\theta}$ with the projection $\proj_{\mathcal{A}}$ onto $\mathcal{A}_{\mathcal{Y}}$.
+$\proj_{\mathcal{A}}(f_{\theta}(x))$ is always in $\mathcal{A}_{\mathcal{Y}}$ by definition.
+This is simple but may distort outputs when $f_{\theta}(x)$ is far from $\mathcal{A}_{\mathcal{Y}}$.
+
+\paragraph{Constrained decoding.}
+During sequence generation, maintain a \keyterm{token-level admissibility checker}
+that rejects tokens violating $\mathcal{A}_{\mathcal{Y}}$.
+Beam search with hard constraints is a CPA for discrete outputs.
+
+\paragraph{Lyapunov-shaped networks.}
+Design $f_{\theta}$ so that a Lyapunov function $V: \mathcal{Y} \to \R_{\ge 0}$
+with $\mathcal{A}_{\mathcal{Y}} = \{y: V(y) \le V_{\max}\}$ satisfies
+$V(f_{\theta}(x)) \le V_{\max}$ for all $x$.
+This encodes the constraint into the architecture's geometry.
+
+\section{CPA and Hallucination}
+\label{sec:cpa-hallucination}
+
+Hallucination in LLMs occurs when the output exits
+the admissibility field of factually coherent statements.
+A factual CPA would have $\mathcal{A}_{\mathcal{Y}}$
+defined by grounded knowledge.
+No current architecture fully achieves this
+because $\mathcal{A}_{\rm factual}$ is not algorithmically definable —
+it is the complement of the hallucination set,
+which is itself undecidable in general
+(\thmref{thm:auditor-cs}).
+CPAs are therefore approximations:
+they enforce tractable sub-conditions
+(citation grounding, factual entailment, logical consistency)
+that progressively narrow the hallucination set.
+
+\section*{Exercises}
+
+\begin{enumerate}[label=\textbf{49.\arabic*.}, leftmargin=3em]
+
+\item
+Design a CPA for arithmetic expression evaluation.
+What is $\mathcal{A}_{\mathcal{Y}}$?
+Show that Lyapunov-shaped networks with $V(y) = |\text{arithmetic error}|$
+satisfy the CPA condition.
+
+\item
+Constrained decoding in language generation
+maintains a finite automaton tracking constraint satisfaction.
+Model this as a CPA with $\mathcal{A}_{\mathcal{Y}}$ = strings accepted by the automaton.
+What is the computational cost of the Nagumo check at each token?
+
+\item
+Show that the intersection of two CPAs
+($f_1: \mathcal{X} \to \mathcal{A}_1$ and $f_2: \mathcal{X} \to \mathcal{A}_2$)
+can be composed into a CPA for $\mathcal{A}_1 \cap \mathcal{A}_2$
+by projecting each output onto the intersection.
+
+\item
+(Safety.) Constitutional AI imposes preference constraints on LLM outputs.
+Model the constitutional principles as an admissibility field $\mathcal{A}_{\rm const}$
+and RLHF as the optimisation of $f_{\theta}$ toward CPA status.
+Under what conditions does RLHF converge to a true CPA?
+
+\end{enumerate}

@@ -1,0 +1,299 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1.15in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{microtype}
+\usepackage[colorlinks=true,linkcolor=black,citecolor=black,urlcolor=black]{hyperref}
+\linespread{1.08}
+\setlength{\parindent}{1.5em}
+\setlength{\parskip}{0.4em}
+
+\newtheorem{proposition}{Proposition}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+
+\title{Representation Is Not Execution\\[0.6em]
+\large Exact Arithmetic, Language Design, and the Costs of Computation}
+\author{Flyxion\\Independent Researcher}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Proposals for new computational architectures frequently begin from a representational idea: a numerical alphabet with unusual symbols, a bounded rational arithmetic that promises exactness, a language that humans can speak and machines can execute, a graph that stores structure compactly without a stated account of what is preserved, or a physical medium that holds symbols passively. Each idea addresses a real difficulty, yet each is an answer at one layer of a system and is often credited with properties that belong to another. This essay separates four layers, namely representation, semantics, execution, and physical implementation, and asks what must be specified, proved, or measured before a representational proposal becomes a credible architecture. It distinguishes exactness from determinism and from accuracy, shows through reduced rational arithmetic that unrestricted exact rational arithmetic cannot be confined to fixed registers and that resource limits therefore belong to the semantics, and separates a three-symbol alphabet from a ternary number system, a three-valued logic, and a three-state device. It treats controlled natural languages as a question about grammar, types, binding, reference, and ambiguity rather than about vocabulary, and treats graph compression as a question about which property a transformation preserves for which class of queries. It then examines the obligations of a portable intermediate language, the difference between policy enforcement and error detection, and the full accounting that physical efficiency claims require. The thesis is that an architecture earns its claims through explicit operations, preservation guarantees, and measured costs, and that a limited system with inspectable guarantees is a firmer foundation than an expansive one whose essential mechanisms remain unspecified.
+\end{abstract}
+
+\vspace{1.5em}
+\noindent\textbf{Keywords:} exact arithmetic; rational numbers; balanced ternary; controlled natural language; cut decomposition; intermediate representation; error detection; resource accounting.
+
+\clearpage
+
+\section{From Architectural Ambition to Explicit Commitments}
+
+In ``The Analytical Language of John Wilkins,'' Borges examines the ambition to make the structure of language express the structure of knowledge \cite{borges52,wilkins68}. Each additional letter locates a concept more precisely within an encompassing classification, so that a word becomes a compressed description of its referent: in the scheme Borges recounts, a syllable names an element, an extended syllable names fire, and a further letter names a flame. Such a language offers an apparent reconciliation of human intelligibility and formal organization, but its systematic construction leaves a prior question unresolved, namely why the world should divide according to these categories. A computational language inherits a corresponding obligation. Its expressions may be regular, compact, and mechanically interpretable while encoding distinctions whose adequacy remains unproved. The design of a universal notation therefore requires an account of how categories are selected, how interpretations are established, and how the system accommodates discoveries that require its classifications to change.
+
+The same difficulty recurs across the proposals considered in this essay, because each pairs an elegant representation with a claim about computation that the representation alone cannot carry. The ambitions behind such proposals are legitimate and worth stating plainly. Numerical computation should be reproducible across machines. Models should be stored compactly enough to run on modest hardware. Programming languages should be understandable by the people who depend on what the programs do. Execution should be portable across processors and accelerators, and useful software should not depend on the continued pricing and goodwill of a remote service. These ambitions concern different layers of a system, and the evidence appropriate to one layer is not evidence for another.
+
+Four layers are distinguished throughout. A \emph{representation} is a set of finite objects, such as strings of symbols, packed words, or labelled graphs, together with a convention fixing what each object is intended to stand for. A \emph{semantics} is a mapping from representations to meanings, which may be mathematical values, functions, or observable behaviours. An \emph{execution} is a procedure that carries representations of inputs to representations of outputs and that stands in a stated relation to the semantics, typically that the output denotes what the semantics assigns to the inputs. A \emph{physical implementation} is a device that carries out the execution and that has costs in time, energy, area, and error rate. The distinction between a written representation and its mathematical interpretation is foundational to programming-language semantics: Scott and Strachey state it sharply through the contrast between numerals and numbers \cite{scott71}. A representational proposal that is silent about the other three layers has not yet made a computational claim. The governing question of this essay is accordingly what must be specified, proved, or measured before a representational proposal becomes a credible computational architecture.
+
+\begin{definition}
+A \emph{preservation guarantee} for a transformation $T$ from representations to representations is a statement that a named property $P$ (a denoted value, the answer to a class of queries, or an observable behaviour) is retained by $T$ on a stated domain and within a stated tolerance.
+\end{definition}
+
+Abstract interpretation supplies a formal precedent for relating levels of representation through explicit soundness conditions: an abstract computation supports conclusions about a concrete computation because a relation between the two has been established, and not because the abstract objects resemble their referents \cite{cousot77}. Sound abstraction in that sense differs from exact reconstruction and from storage compression, and the graph section returns to the difference. The definition is deliberately demanding about its three parameters. A guarantee that names no property, no domain, or no tolerance is a hope. The sections that follow apply the definition to arithmetic, to number alphabets, to language, to graphs, to compilation, to authorization and error detection, and to physical hardware, and the final section proposes a modest research sequence organised around it.
+
+\section{Exactness, Determinism, and Accuracy}\label{sec:exact}
+
+Three properties are routinely run together in discussions of numerical computation, and their separation is the first discipline an architecture requires. A computation is \emph{exact} when the representation of its result denotes precisely the value that the mathematical operation assigns to the denoted inputs, with no rounding. A computation is \emph{deterministic across conforming implementations} when every conforming execution on the same inputs produces the same output representation, regardless of the machine, the thread schedule, or the order in which independent subcomputations happen to finish. A computation is \emph{accurate} for a task when its output lies within the tolerance that the task requires of the quantity of interest. These are independent. An exact rational evaluation of a model fitted to measurements recorded to three significant digits is exact and deterministic yet no more accurate than the model and the measurements allow, since exactness of the arithmetic cannot repair an inexact premise. Conversely, a rounded computation can be perfectly reproducible and entirely adequate: an integer-only pipeline with fixed scales, rounding rules, overflow behaviour, and operation semantics can produce identical bits across conforming devices, and its error against the idealised real-number computation can be bounded and found to be harmless for the application.
+
+Floating-point arithmetic illustrates how determinism fails independently of exactness. Because rounding occurs after each operation, addition is not associative. In binary64 arithmetic with round-to-nearest, ties-to-even, the quantity $(10^{16}+1)-10^{16}$ evaluates to $0$, since $10^{16}+1$ lies exactly halfway between two representable numbers and rounds to $10^{16}$, while $(10^{16}-10^{16})+1$ evaluates to $1$. A parallel reduction that sums the same values in a different order, as happens when a library selects a different tiling or thread count, can therefore return different results from identical inputs \cite{goldberg91,higham02}. Reproducible summation algorithms exist and recover determinism at a measurable cost \cite{demmel13}, which shows that reproducibility is a property purchased by specifying an evaluation order or an accumulation scheme, not a property that falls out of a number format.
+
+Abandoning floating point does not abandon numerical design, and this is the point most often overlooked. A fixed-point system must still fix the number of fractional bits for each quantity, which is a scale choice. It must fix the rule applied when a result has more precision than its destination, whether truncation, rounding to nearest with ties to even, or stochastic rounding, and each rule has different bias and error behaviour. It must fix the width of accumulators: the sum of $n$ products of two $w$-bit signed values requires roughly $2w+\lceil\log_2 n\rceil$ bits to avoid overflow, so a long dot product of narrow operands needs a substantially wider register than its inputs. And it must fix an overflow policy, which may wrap around, saturate, or signal failure, with consequences that differ sharply between a signal-processing filter and a financial ledger. Practical integer-only inference schemes accordingly specify how integer codes denote real-valued quantities through scales and zero points, together with the arithmetic needed to combine differently scaled operands \cite{jacob18}. These are decisions, and an architecture that does not record them has left its numerical semantics unspecified. The appropriate way to assess a numerical format is therefore against the operations and tolerances of a particular workload, with the scales, rounding rules, accumulator widths, and overflow policies stated, and not against an abstract preference for integers or for reals.
+
+\section{Rational Arithmetic and the Cost of Exact Representation}
+
+Rational numbers offer the most natural route to exact arithmetic on a computer. A rational is stored as a pair $(p,q)$ of integers with $q>0$ and $\gcd(p,q)=1$, which is its reduced form, with zero stored as $(0,1)$, and reduction makes the representation canonical, so that two rationals are equal exactly when their pairs are identical. The set of rationals is closed under addition, subtraction, and multiplication, and under division by any nonzero element, so that every such operation on reduced pairs yields a rational with an explicit reduced pair. This closure is the source of the appeal. It is also the source of the difficulty, because closure is a statement about an infinite set, and a machine stores finitely many bits.
+
+The difficulty can be shown with a short example. Newton's iteration for the square root of two, $x_{k+1}=\tfrac12\left(x_k+2/x_k\right)$, started at $x_0=1$, remains rational at every step and gives $x_0=1$, $x_1=3/2$, $x_2=17/12$, $x_3=577/408$, and $x_4=665857/470832$. For $k=0,\dots,4$ the denominators have bit lengths $1$, $2$, $4$, $9$, and $19$, and the numerators have bit lengths $1$, $2$, $5$, $10$, and $20$, so the size of the exact representation grows approximately geometrically under repeated iteration. This matches the doubling of correct digits in the approximation, but it means that the cost of exactness grows exponentially in the number of iterations while the information relevant to a tolerance grows no faster than the tolerance requires.
+
+\begin{proposition}
+For an integer $B\ge 1$, let
+\[
+\mathbb{Q}_B=\left\{\frac{p}{q}\;:\;p\in\mathbb{Z},\ |p|\le 2^B-1,\ 1\le q\le 2^B-1,\ \gcd(|p|,q)=1\right\}
+\]
+be the rationals whose reduced numerator and denominator each have a magnitude that fits in $B$ bits, with the sign stored separately. Then $\mathbb{Q}_B$ is not closed under addition. Numerator overflow occurs for every $B\ge 1$, and reduced denominators can also exceed the bound for every $B\ge 2$.
+\end{proposition}
+
+\begin{proof}
+For numerator overflow, both $(2^B-1)/1$ and $1/1$ belong to $\mathbb{Q}_B$, but their sum is $2^B/1$, whose reduced numerator exceeds the permitted bound. For denominator growth with $B\ge 2$, both $1/(2^B-1)$ and $1/(2^B-2)$ belong to $\mathbb{Q}_B$, and their sum is
+\[
+\frac{1}{2^B-1}+\frac{1}{2^B-2}=\frac{2^{B+1}-3}{(2^B-1)(2^B-2)}.
+\]
+The two denominators are consecutive integers and hence coprime, so the numerator $(2^B-1)+(2^B-2)$ shares no factor with either of them, and the fraction is already reduced. Its denominator is $(2^B-1)(2^B-2)$, which exceeds $2^B-1$ because the second factor is at least $2$.
+\end{proof}
+
+Common-factor cancellation cannot guarantee fixed width, since both the numerator and the denominator of a reduced sum can exceed the bound, as the proposition shows. Four engineering responses are available, and each is a semantic commitment. The first is arbitrary-precision storage, in which integers grow as needed \cite{knuth97,granlund}. This preserves exactness and gives up bounded cost and bounded latency, and the time to reduce a fraction by Euclid's algorithm grows with the operand size. The second is a restricted input domain, such as dyadic rationals with a fixed power-of-two denominator, which is fixed-point arithmetic under another name, or rationals whose numerators and denominators are drawn from a declared bound, with a proof that the intended computation stays inside it. The third is explicit failure, in which an operation whose exact result does not fit is defined to return a distinguished failure value or to trap. The fourth is controlled approximation, in which an oversized result is replaced by the nearest rational of bounded height, computable through continued fractions, with an error bound that downstream reasoning must account for.
+
+The consequence for architecture is that resource limits belong in the semantics from the start and cannot be deferred to an implementation detail. If the operation of addition on bounded rationals is defined as a total function into $\mathbb{Q}_B\cup\{\bot\}$, where $\bot$ denotes failure, then the usual algebraic laws no longer hold unconditionally. Associativity can fail, since $(a+b)+c$ may overflow at an intermediate stage where $a+(b+c)$ does not. A specification that states these laws without the side condition describes a different system from the one that runs, and any claim of exactness made on its behalf has to be restricted to the inputs for which no step fails. Stated as an instance of the definition, the property is the exact rational result, the domain is the set of input sequences whose intermediate values all lie in $\mathbb{Q}_B$, and the tolerance is zero.
+
+\section{Ternary Representations and Their Operational Meaning}
+
+Balanced ternary writes integers with digits drawn from $\{-1,0,1\}$, which gives every integer a unique finite representation apart from leading zeros, makes negation a digit-wise flip, and removes the need for a separate sign \cite{knuth97}. It has a long engineering history, including the Setun computer built in Moscow in the late 1950s \cite{hayes01}, and it has recently attracted attention in connection with neural network weights restricted to the three values $-1$, $0$, and $1$ \cite{ma24}. A restricted weight set of this kind is a reasonable proposal whose merit is an empirical matter, and the claim that such models match full-precision models at scale should be treated as a claim to be reproduced under stated conditions and not as a property of the alphabet.
+
+What requires care is the vocabulary. Four distinct things are routinely described as ternary, and a fifth, the nine-state alphabet discussed below, is built from them. The descriptions do not entail one another.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}p{3.1cm}p{4.9cm}p{5.1cm}@{}}
+\toprule
+Notion & What it fixes & What it leaves open \\
+\midrule
+Three-symbol alphabet & A set of three symbols usable in strings & Any meaning of the symbols and any operations on them \\
+Ternary number system & A positional value for each digit position & Representation of fractions, overflow, and cost of carries \\
+Three-valued logic & Truth tables over three values, as in the systems of \L{}ukasiewicz and Kleene \cite{lukasiewicz20,kleene52} & Its interpretation in a particular application and its physical representation \\
+Three-state device & A physical element with three distinguishable levels & Noise margins, sensing circuitry, and switching energy \\
+Nine-state alphabet & A set of nine symbols, such as pairs of balanced ternary digits & Which arithmetic acts on the set, since sums and products leave it \\
+\bottomrule
+\end{tabular}
+\caption{Four senses of ``ternary'' and a nine-state construction, with the questions each leaves open.}
+\end{table}
+
+A three-level physical device in particular does not follow from a ternary number system. Placing three distinguishable levels in the voltage range that previously held two roughly halves the noise margin between levels, and the sensing and restoring circuitry must discriminate more finely. Whether the saving in digit count outweighs these costs is a question about a specific technology.
+
+The construction that builds a nine-state alphabet from pairs of balanced ternary digits, read as numbers of the form $a+bi$ with $a,b\in\{-1,0,1\}$, illustrates the further point that a finite alphabet is not a closed arithmetic. Addition leaves the set, since $1+1=2$, and multiplication does too, since $(1+i)^2=2i$. Arithmetic on the set therefore needs an additional rule, and the rules available give different systems. Saturation clips each component to the range, which breaks associativity. Reduction of each component modulo $3$ turns the set into the quotient ring $\mathbb{Z}[i]/(3)\cong\mathbb{F}_3[x]/(x^2+1)$, which is the finite field $\mathbb{F}_9$ with nine elements, because $-1\equiv 2$ is not a square modulo $3$ and the polynomial $x^2+1$ is therefore irreducible over the integers modulo $3$. That field is a perfectly good structure, but its operations wrap around and do not approximate complex multiplication, so it is a different arithmetic from the one the notation suggests.
+
+Failure of closure need not make a finite alphabet computationally useless. It requires an explicit account of how results outside the alphabet are handled. Neural networks provide a useful comparison: a neuron accumulates weighted inputs in one numerical domain and then applies an activation function whose output may occupy a different domain. A ternary threshold function with parameter $\tau>0$,
+\[
+Q_\tau(z)=\begin{cases}-1,& z<-\tau,\\ 0,& |z|\le\tau,\\ 1,& z>\tau,\end{cases}
+\]
+maps a wider accumulated value into $\{-1,0,1\}$, so that a neuron computes $a_j=Q_\tau\bigl(\sum_i w_{ji}x_i+b_j\bigr)$ without implying that ordinary addition is closed on those three values. The accumulator and the threshold have different roles, since one combines contributions and the other maps their result into three output states. Quantized neural networks accordingly distinguish the precision of weights from that of activations, and the two choices must be specified separately \cite{hubara18}.
+
+The comparison clarifies both the legitimacy and the cost of projection. A thresholded output is an exact evaluation of the specified threshold function, even though it does not preserve the magnitude of its input. This differs from approximating an unquantized network, where preservation of task performance is a further claim requiring evidence: the first is a statement about the function, and the second is a statement about the task. The placement of the projection also matters. Let $C(z)=\max(-1,\min(1,z))$ denote clipping to the interval from $-1$ to $1$. Then $C\bigl(C(1+1)-1\bigr)=0$, whereas $C\bigl(1+C(1-1)\bigr)=1$, so applying clipping after every elementary operation generally gives a different result from applying it once after a complete accumulation, and parallel reassociation can change the result. An architecture must therefore specify the accumulation domain, the projection rule, and the points at which projection occurs.
+
+Ternary symbols need not even denote equally spaced numerical values. Trained Ternary Quantization learns separate positive and negative scale factors, which yields weights drawn from $\{-\alpha_-,0,\alpha_+\}$ and not necessarily from $\{-1,0,1\}$ \cite{zhu17}. The alphabet has three members, but its numerical interpretation remains a separate design choice.
+
+Information limits and concrete packings must also be kept apart. A trit carries at most $\log_2 3\approx 1.585$ bits. A practical scheme stores five trits in one byte, since $3^5=243\le 256$, which costs $8/5=1.6$ bits per trit and has an information efficiency of $5\log_2 3/8\approx 99.06$ percent, while $243/256\approx 94.92$ percent of byte values are assigned and thirteen of the $256$ are left unused. Writing the digits as $d_j=t_j+1\in\{0,1,2\}$, the encoding is the radix-$3$ map $\phi(t_0,\dots,t_4)=\sum_{j=0}^{4}d_j3^j$ onto $\{0,\dots,242\}$, with $t_0$ the least significant digit, and the byte values $243$ through $255$ are unassigned. Fixing the digit order in this way makes conformance unambiguous. Twenty trits fit in a thirty-two bit word since $3^{20}=3{,}486{,}784{,}401<2^{32}$, with the same rate. Both are close to the limit and both are far from free: reading a packed weight requires a table lookup or repeated division by powers of three, and a decoded weight must be combined with an activation and accumulated. The proper evaluation of compactness therefore combines storage per weight with decoding cost, accumulator width, and the volume of data moved between memory and arithmetic units, since replacing multiplication by addition and subtraction does not shorten the path that the activations still travel. The packing itself admits a clean statement of the kind the definition demands: the property is the sequence of weights, the domain is every sequence of ternary digits whose length is a multiple of five, and the tolerance is zero, so decoding must return exactly what was encoded.
+
+\section{Human Language and Executable Semantics}
+
+The aspiration to a language that people can speak and machines can execute invites a distinction among three things that are often merged. A controlled natural language restricts a natural language to a subset with a formal grammar and a defined interpretation, and the literature on such languages shows that their usefulness depends on how tightly the restriction is specified \cite{kuhn14}. A programming language with readable syntax uses words familiar from natural language while remaining a formal language whose meaning is given by its own semantics. Unrestricted conversational language is neither: its interpretation depends on context, shared knowledge, and inference that grammar alone does not determine. The three differ in what a user may assume, and an architecture that promises the third while delivering the first or second invites mistaken expectations.
+
+Executable meaning requires components that a vocabulary cannot supply. A grammar defines which strings are sentences. A type system assigns each expression a kind of thing, so that adding a pressure to a count is rejected before execution \cite{pierce02}. Variable binding fixes which occurrence of a name refers to which entity, and reference resolution fixes what a pronoun or a definite description picks out, a problem that discourse representation theory treats at length \cite{kamp93}. Compositional interpretation, in the tradition of Montague, requires that the meaning of a complex expression be determined by the meanings of its parts and the way they are combined \cite{montague73,heim98}. And ambiguity requires an explicit policy, which may be to reject ambiguous input, to return all readings, or to apply a documented preference.
+
+Features of natural languages can inspire design but cannot substitute for these rules. Case marking records the role of an argument in a clause, which suggests a notation in which argument positions are labelled and word order is free, but a rule is still needed for what happens when two arguments carry the same case. Agglutination assembles meaning by chaining morphemes, which resembles function composition, but the segmentation of a chain into morphemes can itself be ambiguous. Mood distinguishes commands, conditions, and questions, which suggests a mapping to actions, guards, and queries, though each needs a defined effect. Designed languages such as Lojban show that a grammar can be made syntactically unambiguous \cite{cowan97}, and they also show that unambiguous syntax settles neither reference nor what the words are taken to mean.
+
+A single sentence makes the layers concrete. Consider the instruction ``Close every valve that is open and above the threshold.'' At the surface, several choices are open: whether ``above the threshold'' modifies the valve, its reading, or its elevation, which threshold is meant, and whether ``open and above the threshold'' is a conjunction of two conditions or one compound. Resolving these gives a typed form, which might state that for every $v$ of type Valve, if $\mathrm{open}(v)$ and $\mathrm{pressure}(v)>t$, with $t$ of type Pressure resolved from the declared configuration, then the action $\mathrm{close}(v)$ is issued. The typed form still leaves the executable operation underdetermined. The guard may be evaluated against a single snapshot of the plant, after which all selected valves are closed together, or valves may be handled one at a time, in which case closing one changes the pressure seen by the next. The two readings can give different behaviour, and the instruction alone does not establish which behaviour its author intends. The trace from surface expression to typed representation to executable operation is thus a sequence of decisions, and a language that conceals them has not eliminated them.
+
+Borges's example bears on a further requirement, which is that the categories themselves are open to revision. A parser establishes that an expression follows the grammar, and a type checker establishes that it respects the declared distinctions, but neither establishes that the distinctions are adequate to the subject being represented. When a domain is reclassified, as when a new kind of valve with different failure modes enters the plant, every expression built on the old classification must be re-examined. A language intended for long use therefore needs a specified mechanism for revising its types and a policy for the meaning of existing expressions under the revision, in the way that databases treat schema migration. Without this the system's ontology is frozen at the moment of design, and the regularity of its notation becomes a liability.
+
+\section{Graph Structure, Compression, and Preservation}
+
+A graph representation contributes something specific when its edges carry defined meanings and its transformations preserve stated properties. An edge labelled with a relation is a claim about the world, and a transformation of the graph is useful to the extent that it leaves the relevant claims intact. Three goals are frequently run together under the heading of compression: exact recovery of the original graph, approximate preservation of the answers to a class of queries, and reduction in storage. They are distinct, and none of them implies the others. A representation can permit exact recovery and save nothing. It can answer a class of queries well and be incapable of reconstructing the graph. It can be small and answer nothing reliably.
+
+The first of these can be made precise with a trivial construction. Let $G$ be a graph on $n$ vertices, let $\hat G$ be any coarse graph on the same vertices, and let $R$ be the set of vertex pairs on which $G$ and $\hat G$ disagree. Write $E$ and $\hat E$ for the edge sets and $R=E\triangle\hat E$ for the residual. Because symmetric difference is associative and $\hat E\triangle\hat E=\emptyset$, we have $\hat E\triangle R=\hat E\triangle(\hat E\triangle E)=E$, so $G$ is recovered exactly whatever $\hat G$ is. The guarantee of recovery therefore holds independently of how good the coarse representation is, and the storage cost is the size of $\hat G$ plus the size of $R$, which can exceed the size of $G$ when $\hat G$ is poorly matched. Choosing $\hat G$ empty gives the original graph again with added overhead. Reconstruction is guaranteed, compression is not, and storage quality depends on the combined encoded size of the coarse representation, the residual, and their metadata. As an instance of the definition, the property is the full adjacency relation, the domain is every graph on $n$ vertices, and the tolerance is zero.
+
+Cut decomposition is a restricted example in which a structural approximation supports a defined class of queries. For a graph with adjacency matrix $A$ on $n$ vertices, Frieze and Kannan showed that $A$ can be approximated by a weighted sum $D$ of a number of cut matrices, each the indicator of a product of two vertex sets, with the number of terms depending only on a parameter $\varepsilon$ and of the order of $\varepsilon^{-2}$, such that for every pair of vertex sets $S$ and $T$ the number of edges between them in $A$ and the weighted count in $D$ differ by at most $\varepsilon n^{2}$ \cite{frieze99,lovasz12}. In the terms of the definition above, the property is the edge count between a pair of vertex sets, the domain is all pairs of vertex sets, and the tolerance is $\varepsilon n^{2}$. Its usefulness depends on the workload in a way that is easy to miss. Let $M$ denote the total edge mass of the adjacency matrix, the sum of its entries. The zero approximation has cut-norm error at most $M$, so whenever $\varepsilon n^{2}\ge M$ the empty graph already satisfies the bound and the guarantee does not require retaining any edges. Dense cut-norm guarantees therefore become uninformative on sparse inputs, because the permitted discrepancy can exceed the total edge mass. A sparse graph, which describes many knowledge graphs and dependency graphs, requires a discrepancy small relative to $M$, which forces $\varepsilon n^{2}\ll M$ and hence a correspondingly small $\varepsilon$. This enlarges the generic bound of order $\varepsilon^{-2}$ on the number of terms. The bound is a sufficient number of terms, not a necessary one, so it does not show that any particular sparse graph needs that many; it shows that the general theorem offers no storage saving there, and that any saving must come from structure in the particular input. The size of the decomposition, the size of the residual that restores exact recovery, and the cost of computing the decomposition in the first place are the quantities on which the proposal is to be judged.
+
+\section{Portable Execution and the Obligations of a Compiler}
+
+A common intermediate language is a standard proposal for bridging processors and accelerators, and the practical record of systems such as LLVM, MLIR, and WebAssembly shows that the idea can work \cite{lattner04,lattner21,haas17}. What makes it work is not the instruction set but a shared account of observable behaviour. Portability requires that the specification say which results, side effects, and failures a conforming implementation must produce, and which behaviours are left undefined or implementation-dependent, together with target-specific implementations of arithmetic, memory access, synchronization, and failure. A virtual instruction acquires substance through its lowering rules, which say how it maps to each target, and through its reference semantics, which say what it means independently of any target. Verified compilation shows what it costs to take the obligation seriously: the CompCert project proves that the compiled program preserves the observable behaviour of the source under a stated semantics \cite{leroy09}, which is a preservation guarantee in exactly the sense defined in the first section. The guarantee is conditional on the stated source semantics and on the memory model assumed by that semantics, and stating the condition is part of what makes the guarantee usable.
+
+A small example shows how one operation can admit several implementations while keeping one meaning. Define the operation DOT as taking a vector $w$ of $n$ ternary weights and a vector $x$ of $n$ signed eight-bit integers restricted to the symmetric range from $-127$ to $127$, as in common quantization schemes, and returning $\sum_i w_i x_i$ as a signed thirty-two bit integer. The reference semantics is the exact integer sum. Each term has magnitude at most $127$, so every partial sum, in any order of accumulation, has magnitude at most $127n$, and requiring $127n\le 2^{31}-1$ gives $n\le\lfloor(2^{31}-1)/127\rfloor=16{,}909{,}320$, the condition under which all of them fit in thirty-two bits. The bound on partial sums matters, since a bound on the final result alone would allow an intermediate overflow before cancellation. Admitting the value $-128$ would lower the limit to $2^{24}-1$, since $2^{24}$ terms of $+128$ would sum to $2^{31}$, one more than the largest representable value. Within the stated domain the operation is total and its value is unambiguous, provided that a conforming implementation also preserves every individual product and partial sum without narrower overflow or saturation, since the reference bound alone does not make an arbitrary matrix-unit implementation conform. A scalar implementation can branch on each weight. A vectorised implementation can use sign masks. A table-driven implementation can decode packed bytes of five trits and combine them with groups of five activations. An accelerator implementation can expand the weights to signed eight-bit integers and use a matrix unit. Because integer addition is exact and associative within the declared range, whose bound is the accumulator-width argument of Section~\ref{sec:exact}, every implementation returns the same result however the sum is ordered, which is the property that floating-point accumulation does not have. In the terms of the definition, the property is the exact integer sum, the domain is all inputs with $n\le 16{,}909{,}320$, and the tolerance is zero.
+
+What remains different among the implementations is cost. They differ in the bits read per weight, from $1.6$ in the packed form to $8$ in the expanded one, in decoding work, in the depth of the reduction tree, and in the pressure on memory bandwidth. The Roofline model makes this dependence explicit by relating attainable performance to both computational throughput and memory bandwidth through arithmetic intensity, the amount of computation performed per byte transferred \cite{williams08}. A portable semantics fixes the result and leaves the cost to the target, so the specification of a portable language must say explicitly that equal results do not imply equal performance, and the evaluation of an implementation must report measured costs on each target and not infer them from the instruction count.
+
+\section{Checked Authorization and Error Detection}
+
+Two questions about safety are often conflated with numerical validity and with each other, and each needs its own account. The first concerns authorization, meaning whether a system permits an action, and the second concerns error detection, meaning whether a system notices that something went wrong.
+
+An action gate is a mechanism that mediates between a proposed action and its execution. Its specification names the permissions that exist, the evidence that a request must carry, a checker that decides whether the evidence satisfies the permission, and an execution boundary that the action cannot cross without passing through the checker. The requirement that every access pass through the check, known as complete mediation, was stated in early work on protection \cite{saltzer75}, and the reference monitor concept adds that the mechanism must be tamper-resistant and small enough to be analysed \cite{anderson72}. Proof-carrying code gives a concrete form of the evidence relation, in which an untrusted producer supplies a proof and a small trusted checker validates it against a published policy \cite{necula97}. A gate of this kind is only as strong as the relation between what is checked and what is executed. A readable chain of reasoning, or output in a prescribed syntax, supplies no correctness guarantee unless the checker verifies a statement about the action itself; a persuasive explanation attached to a request is an input to be examined and does not substitute for the check.
+
+Error detection requires a fault model. Parity and error-correcting codes detect corruptions of specified kinds, such as any single flipped bit, and give no guarantee beyond those kinds \cite{hamming50}. The taxonomy of dependable computing makes the same point in general terms: faults, errors, and failures are distinct, and a protection mechanism addresses a stated class of faults \cite{avizienis04}. A packed ternary format supplies a clear counterexample to the belief that an invalid encoding check provides general protection. In the five-trits-per-byte scheme only the values $0$ through $242$ are valid, and the values $243$ through $255$ are invalid. A corruption that carries one valid byte to another valid byte is invisible to the check. Enumerating all pairs of a valid byte and a bit position, there are $243\times 8=1944$ such pairs, and exactly $60$ of them, about $3.1$ percent, produce an invalid byte. The count follows from the symmetry of flipping a bit, which makes it equal to the number of pairs of an invalid byte $u\in[243,255]$ and a bit position whose flip lands on a valid byte. Numbering bits from zero, the counts for bit positions $0$ through $7$ are $1$, $1$, $3$, $3$, $13$, $13$, $13$, and $13$. The top four bits of every such $u$ are set, so clearing any of them gives a value below $243$, which accounts for the four counts of $13$. Flipping a low bit leaves the high nibble at $1111$, and the result is valid only if the low nibble becomes $0$, $1$, or $2$, which gives the remaining $8$ pairs and a total of $52+8=60$. The fraction $60/1944=5/162$ is a combinatorial coverage figure, and it equals a detection probability only under the assumption that valid bytes and flipped bit positions are uniformly distributed. Fault detection is thus a separate claim from the exact packing guarantee: under a model that samples a valid byte and a bit position independently and uniformly, the invalid-code check detects about $3.09$ percent of single-bit flips, which is roughly three in a hundred. Every undetected flip produces a different valid byte and therefore alters one or more decoded trits, so a single flipped bit can change several decoded weights. The check is useful for detecting certain gross failures, and it provides only limited detection coverage against bit errors. Each protection in an architecture should accordingly be stated together with its fault model or threat model, with a measured or calculated coverage under that model.
+
+The distinction between a local check and a complete guarantee also appears in the end-to-end argument: mechanisms within a communication subsystem may improve reliability while leaving application-level correctness dependent on checks performed at the endpoints \cite{saltzer84}. A validity check on a stored byte is a mechanism of the first kind, and whether a corrupted weight matters to the result is a question that only a check at the level of the computation can answer.
+
+\section{Physical Computation and Complete Resource Accounting}
+
+Proposals involving passive storage of symbols and specialised inference hardware are best treated as conditional engineering claims, whose truth depends on the full chain from stored symbol to arithmetic result. A symbol held in a physical medium becomes an operand only through sensing, which reads the physical state, calibration, which maps readings to symbols despite drift and variation, conversion, which moves between the physical and digital domains, and control, which sequences the whole. Studies of analog in-memory accelerators have reported that the converters at the array boundaries can account for a dominant share of the power of the whole design \cite{shafiee16}, which is a reminder that the energy of the elementary operation is only one term.
+
+The accounting for any efficiency claim must therefore include the memory that supplies operands, the interconnect that moves them, the decoding of stored formats, the distribution of the clock, and, where the technology requires it, refrigeration. Measurements of processor energy have long shown that moving data costs far more than arithmetic on it, so that savings in the arithmetic unit can be swamped by movement unless the architecture reduces the movement as well \cite{horowitz14}. Evaluations of production inference accelerators accordingly report performance in terms of complete systems and workloads, and not elementary operations \cite{jouppi17}. Physical lower bounds are relevant but seldom binding: the Landauer bound on the energy of erasing a bit, about $3\times10^{-21}$ joules at room temperature, lies many orders of magnitude below the energy of practical devices \cite{landauer61}, so it constrains the ultimate limit without supporting a claim about any particular design.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}p{3.3cm}p{9.6cm}@{}}
+\toprule
+Component & Question to be answered by measurement \\
+\midrule
+Storage and sensing & Energy and time to read a symbol reliably, including calibration and drift compensation \\
+Conversion & Cost of crossing between physical and digital representations at the required resolution \\
+Decoding and data movement & Cost of unpacking the stored format and of moving operands between memory and arithmetic units \\
+Clocking and control & Overhead of sequencing, synchronization, and error handling \\
+Environment & Cooling or refrigeration power needed to hold the device in its operating regime \\
+\bottomrule
+\end{tabular}
+\caption{Components of a complete energy and cost account for a physical proposal.}
+\end{table}
+
+The relevant comparison holds the task, the error tolerance, and the throughput requirement fixed and then reports the total cost of each alternative. Fixing these separates two questions that would otherwise be confused. One asks whether the representation, such as a ternary weight format, reduces the cost of the task on a conventional substrate. The other asks whether the substrate, such as a passive or analog medium, reduces the cost of the task for a given representation. A proposal that changes both at once can be credited with the gains of either, and the comparison cannot say which change was responsible.
+
+\section{Durable Local Systems and a Minimal Research Programme}
+
+The practical goal behind many of these proposals is software that remains useful when service prices, vendor policies, or funding conditions change. The local-first software programme makes related architectural commitments explicit, treating offline operation, longevity, collaboration, and user control as design objectives whose realisation depends on storage and synchronization choices \cite{kleppmann19}. Local execution and compact representations can contribute to that goal, because a system that runs on hardware its user controls is not withdrawn by a provider's decision. The contribution has a price, which is the development and maintenance of the local system, and it is justified when the system's costs are lower than the dependence it removes. The same standard applies to the proposals above: a representation earns its place by what it saves, measured against what it costs to build and keep working. Wirth's plea for lean software argues that restraint in design is a precondition of dependability, and the point applies directly \cite{wirth95}.
+
+A modest research sequence follows from the preceding sections, and it is organised around artefacts that can be inspected and tested, each paired with a claim and with the evidence that would support or defeat it.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}p{3.4cm}p{4.4cm}p{5.1cm}@{}}
+\toprule
+Artefact & Claim it supports & Evidence used to assess it \\
+\midrule
+Numerical and operational semantics & Scales, rounding, accumulator widths, overflow policy, and the meaning of each operation, stated before any implementation & Review against the definition of preservation guarantee, with conformance vectors derived from the stated rules \\
+Reference interpreter & A single executable definition of the intended semantics & Agreement with hand-computed cases and with an independent reimplementation, which is evidence of conformance and not a proof of correctness \\
+Small language example & A restricted language with grammar, types, binding, and a declared ambiguity policy & A traced sentence from surface form to typed form to executed operation, and a revision of its types \\
+Storage and execution benchmarks & Compactness and speed on stated workloads and targets & Measured cost under fixed task, tolerance, and throughput, with decoding and data movement included \\
+\bottomrule
+\end{tabular}
+\caption{A minimal research sequence and the evidence attached to each step. Rows are ordered by dependence: each artefact is measured against those above it, so the semantics comes first and the benchmarks last.}
+\end{table}
+
+Write $X\prec Y$ when $Y$ is evaluated against or presupposes $X$. The sequence is then semantics $\prec$ reference interpreter $\prec$ small language example $\prec$ benchmarks. The order matters, although the first two steps can develop together. The semantics comes first because it states what an implementation is supposed to implement, and a faster implementation is meaningful only relative to a definition of correct output. The reference interpreter follows as an executable form of that definition, and bit-exact agreement of further implementations with it is checkable and rules out a large class of silent divergence. Agreement on conformance tests provides evidence that further implementations follow the reference semantics, although finite testing does not establish agreement on every permitted input or demonstrate that the specification captures the intended task, and implementations that share a mistake will agree with one another. The small language example tests whether the linguistic ambitions survive contact with grammar, types, and ambiguity at a scale where every decision can be inspected. The benchmarks come last, since measurements taken before the semantics is fixed measure nothing in particular.
+
+The argument of this essay is that representation, semantics, execution, and implementation are different layers with different obligations, and that an architecture is credible to the degree that it states explicit operations, proves or tests preservation guarantees, and reports measured costs for the whole system. A numerical alphabet supplies none of these, and neither does a graph encoding, a readable notation, or a physical medium. A limited system whose guarantees can be inspected provides a firmer foundation for further work than an expansive architecture whose essential mechanisms remain unspecified, because the former can be extended on the strength of what it has shown and the latter can only be believed.
+
+\begin{thebibliography}{99}
+\small
+
+\bibitem{anderson72} J. P. Anderson, \emph{Computer Security Technology Planning Study}, Technical Report ESD-TR-73-51, Air Force Electronic Systems Division, 1972.
+
+\bibitem{avizienis04} A. Avizienis, J.-C. Laprie, B. Randell, and C. Landwehr, Basic Concepts and Taxonomy of Dependable and Secure Computing, \emph{IEEE Transactions on Dependable and Secure Computing} 1(1):11--33, 2004.
+
+\bibitem{borges52} J. L. Borges, El Idioma Analítico de John Wilkins, in \emph{Otras Inquisiciones}, Sur, Buenos Aires, 1952.
+
+\bibitem{cousot77} P. Cousot and R. Cousot, Abstract Interpretation: A Unified Lattice Model for Static Analysis of Programs by Construction or Approximation of Fixpoints, in \emph{Proceedings of the Fourth ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages}, 238--252, 1977.
+
+\bibitem{cowan97} J. W. Cowan, \emph{The Complete Lojban Language}, Logical Language Group, 1997.
+
+\bibitem{demmel13} J. Demmel and H. D. Nguyen, Fast Reproducible Floating-Point Summation, in \emph{Proceedings of the 21st IEEE Symposium on Computer Arithmetic}, 163--172, 2013.
+
+\bibitem{frieze99} A. Frieze and R. Kannan, Quick Approximation to Matrices and Applications, \emph{Combinatorica} 19(2):175--220, 1999.
+
+\bibitem{goldberg91} D. Goldberg, What Every Computer Scientist Should Know About Floating-Point Arithmetic, \emph{ACM Computing Surveys} 23(1):5--48, 1991.
+
+\bibitem{granlund} T. Granlund and the GMP Development Team, \emph{GNU MP: The GNU Multiple Precision Arithmetic Library}, Free Software Foundation, project documentation.
+
+\bibitem{haas17} A. Haas et al., Bringing the Web up to Speed with WebAssembly, in \emph{Proceedings of the 38th ACM SIGPLAN Conference on Programming Language Design and Implementation}, 185--200, 2017.
+
+\bibitem{hamming50} R. W. Hamming, Error Detecting and Error Correcting Codes, \emph{Bell System Technical Journal} 29(2):147--160, 1950.
+
+\bibitem{hayes01} B. Hayes, Third Base, \emph{American Scientist} 89(6):490--494, 2001.
+
+\bibitem{heim98} I. Heim and A. Kratzer, \emph{Semantics in Generative Grammar}, Blackwell, 1998.
+
+\bibitem{higham02} N. J. Higham, \emph{Accuracy and Stability of Numerical Algorithms}, 2nd ed., SIAM, 2002.
+
+\bibitem{horowitz14} M. Horowitz, Computing's Energy Problem (and What We Can Do About It), in \emph{2014 IEEE International Solid-State Circuits Conference Digest of Technical Papers}, 10--14, 2014.
+
+\bibitem{hubara18} I. Hubara, M. Courbariaux, D. Soudry, R. El-Yaniv, and Y. Bengio, Quantized Neural Networks: Training Neural Networks with Low Precision Weights and Activations, \emph{Journal of Machine Learning Research} 18(187):1--30, 2018.
+
+\bibitem{jacob18} B. Jacob, S. Kligys, B. Chen, M. Zhu, M. Tang, A. Howard, H. Adam, and D. Kalenichenko, Quantization and Training of Neural Networks for Efficient Integer-Arithmetic-Only Inference, in \emph{Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition}, 2704--2713, 2018.
+
+\bibitem{jouppi17} N. P. Jouppi et al., In-Datacenter Performance Analysis of a Tensor Processing Unit, in \emph{Proceedings of the 44th International Symposium on Computer Architecture}, 1--12, 2017.
+
+\bibitem{kamp93} H. Kamp and U. Reyle, \emph{From Discourse to Logic}, Kluwer, 1993.
+
+\bibitem{kleene52} S. C. Kleene, \emph{Introduction to Metamathematics}, North-Holland, 1952.
+
+\bibitem{kleppmann19} M. Kleppmann, A. Wiggins, P. van Hardenberg, and M. McGranaghan, Local-First Software: You Own Your Data, in Spite of the Cloud, in \emph{Proceedings of the 2019 ACM SIGPLAN International Symposium on New Ideas, New Paradigms, and Reflections on Programming and Software}, 154--178, 2019.
+
+\bibitem{knuth97} D. E. Knuth, \emph{The Art of Computer Programming, Volume 2: Seminumerical Algorithms}, 3rd ed., Addison-Wesley, 1997.
+
+\bibitem{kuhn14} T. Kuhn, A Survey and Classification of Controlled Natural Languages, \emph{Computational Linguistics} 40(1):121--170, 2014.
+
+\bibitem{landauer61} R. Landauer, Irreversibility and Heat Generation in the Computing Process, \emph{IBM Journal of Research and Development} 5(3):183--191, 1961.
+
+\bibitem{lattner04} C. Lattner and V. Adve, LLVM: A Compilation Framework for Lifelong Program Analysis and Transformation, in \emph{Proceedings of the International Symposium on Code Generation and Optimization}, 75--86, 2004.
+
+\bibitem{lattner21} C. Lattner et al., MLIR: Scaling Compiler Infrastructure for Domain Specific Computation, in \emph{Proceedings of the IEEE/ACM International Symposium on Code Generation and Optimization}, 2--14, 2021.
+
+\bibitem{leroy09} X. Leroy, Formal Verification of a Realistic Compiler, \emph{Communications of the ACM} 52(7):107--115, 2009.
+
+\bibitem{lovasz12} L. Lov\'asz, \emph{Large Networks and Graph Limits}, American Mathematical Society, 2012.
+
+\bibitem{lukasiewicz20} J. \L{}ukasiewicz, On Three-Valued Logic (in Polish), \emph{Ruch Filozoficzny} 5:170--171, 1920.
+
+\bibitem{ma24} S. Ma et al., The Era of 1-bit LLMs: All Large Language Models Are in 1.58 Bits, arXiv:2402.17764, 2024.
+
+\bibitem{montague73} R. Montague, The Proper Treatment of Quantification in Ordinary English, in J. Hintikka, J. Moravcsik, and P. Suppes (eds.), \emph{Approaches to Natural Language}, 221--242, Reidel, 1973.
+
+\bibitem{necula97} G. C. Necula, Proof-Carrying Code, in \emph{Proceedings of the 24th ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages}, 106--119, 1997.
+
+\bibitem{pierce02} B. C. Pierce, \emph{Types and Programming Languages}, MIT Press, 2002.
+
+\bibitem{saltzer84} J. H. Saltzer, D. P. Reed, and D. D. Clark, End-to-End Arguments in System Design, \emph{ACM Transactions on Computer Systems} 2(4):277--288, 1984.
+
+\bibitem{saltzer75} J. H. Saltzer and M. D. Schroeder, The Protection of Information in Computer Systems, \emph{Proceedings of the IEEE} 63(9):1278--1308, 1975.
+
+\bibitem{scott71} D. Scott and C. Strachey, \emph{Toward a Mathematical Semantics for Computer Languages}, Technical Monograph PRG-6, Oxford University Computing Laboratory, Programming Research Group, 1971.
+
+\bibitem{shafiee16} A. Shafiee et al., ISAAC: A Convolutional Neural Network Accelerator with In-Situ Analog Arithmetic in Crossbars, in \emph{Proceedings of the 43rd International Symposium on Computer Architecture}, 14--26, 2016.
+
+\bibitem{wilkins68} J. Wilkins, \emph{An Essay Towards a Real Character, and a Philosophical Language}, Royal Society, London, 1668.
+
+\bibitem{williams08} S. Williams, A. Waterman, and D. A. Patterson, \emph{Roofline: An Insightful Visual Performance Model for Floating-Point Programs and Multicore Architectures}, Technical Report UCB/EECS-2008-134, University of California, Berkeley, 2008.
+
+\bibitem{wirth95} N. Wirth, A Plea for Lean Software, \emph{Computer} 28(2):64--68, 1995.
+
+\bibitem{zhu17} C. Zhu, S. Han, H. Mao, and W. J. Dally, Trained Ternary Quantization, in \emph{Proceedings of the International Conference on Learning Representations}, 2017.
+
+\end{thebibliography}
+
+\end{document}

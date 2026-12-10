@@ -1,0 +1,119 @@
+% parts/11-ai/ch79-projection-architectures.tex
+\chapter{Projection Architectures}
+\label{ch:projection-architectures}
+
+\epigraph{%
+  Attention is projection. Every layer is a fiber bundle.%
+}{---}
+
+
+\begin{phenonote}
+Attention is a projection. Out of everything
+present, something becomes salient; the rest
+recedes. This happens in human perception,
+in conversation, in design, in reading. The
+mechanism in neural networks is different from
+the mechanism in brains but the function is
+similar: reducing what needs to be processed
+to what needs to be processed right now.
+The choice of what to attend to is not neutral.
+\end{phenonote}
+
+\noindent
+Neural network architectures implement sequences of projections.
+Self-attention is a data-dependent projection;
+feed-forward layers are fixed projections.
+Understanding neural networks as projection systems
+reveals why certain architectural choices
+preserve or destroy reachability-relevant distinctions.
+
+\section{Attention as Projection}
+\label{sec:attention-projection}
+
+\begin{theorem}[Attention as Conditional Projection]
+\label{thm:attention-projection-full}
+Scaled dot-product attention \parencite{vaswani2017attention} $\mathrm{Attn}(Q,K,V) = \mathrm{softmax}(QK^\top/\sqrt{d})V$
+is a data-dependent projection of the value matrix $V$
+onto a query-dependent subspace.
+The projection entropy (fiber entropy) is:
+\[
+  S_{\rm attn}(q) = H(\alpha) = -\sum_i\alpha_i\log\alpha_i,
+\]
+where $\alpha = \mathrm{softmax}(qK^\top/\sqrt{d})$
+is the attention distribution.
+High entropy $=$ diffuse attention $=$ large fiber $=$ high ambiguity.
+Low entropy $=$ sharp attention $=$ small fiber $=$ precise selection.
+\end{theorem}
+
+\begin{proof}
+The output $\mathrm{Attn}(q,K,V) = \sum_i\alpha_i V_i$
+is the expected value of the value vectors under the attention distribution $\alpha$.
+This is a conditional mean (\defref{def:min-error-reconstruction}):
+the optimal reconstruction given only the attention distribution over the value set.
+The fiber over output $z$ is all value distributions consistent with producing $z$,
+which has entropy $H(\alpha)$. \qed
+\end{proof}
+
+\section{Transformer Depth as Projection Cascade}
+\label{sec:transformer-depth}
+
+A $L$-layer transformer applies $L$ sequential projections.
+By \propref{prop:projection-composition}, total fiber entropy is:
+$\E[S_{\rm total}] = \sum_{\ell=1}^L \E[S_{\rm attn}^{(\ell)}]$.
+
+Each layer potentially collapses distinctions.
+Deep transformers risk cascading collapse.
+But each layer also narrows fibers for the \emph{task-relevant} dimensions
+while collapsing irrelevant ones — this is the intended function.
+
+\section{Skip Connections as Bypass}
+\label{sec:skip-connections}
+
+\begin{proposition}[Residual Connections Reduce Collapse]
+\label{prop:residual-collapse}
+The residual connection $h_{\ell} = h_{\ell-1} + F_{\ell}(h_{\ell-1})$
+preserves the input $h_{\ell-1}$ while adding the transformation $F_{\ell}$.
+The combined fiber entropy satisfies:
+$S_{\rm residual}(h_{\ell}) \le S_{F_{\ell}}(h_{\ell}) \le S_{\rm nonres}(h_{\ell})$.
+Residual connections bound distinction collapse at each layer.
+\end{proposition}
+
+\begin{proof}
+The residual output $h_{\ell}$ carries information from both $h_{\ell-1}$ (directly)
+and $F_{\ell}(h_{\ell-1})$ (transformed).
+The fiber of $h_{\ell}$ under the residual mapping
+is contained in the fiber under the non-residual mapping,
+since $h_{\ell-1}$ provides additional constraint. \qed
+\end{proof}
+
+\section*{Exercises}
+
+\begin{enumerate}[label=\textbf{79.\arabic*.}, leftmargin=3em]
+
+\item
+For uniform attention ($\alpha_i = 1/n$ for all $i$):
+compute $H(\alpha)$ and $S_{\rm attn}$.
+For peaked attention ($\alpha_1 = 1, \alpha_i = 0$ for $i>1$):
+compute both.
+Interpret the difference in terms of reachability.
+
+\item
+Multi-head attention uses $h$ attention heads.
+Show that the combined fiber entropy of $h$ heads is
+at most $H(\text{concat}(\alpha^{(1)},\ldots,\alpha^{(h)}))$,
+and that multi-head attention can represent more distinctions
+than single-head attention of the same dimension.
+
+\item
+Rotary position embeddings (RoPE) modify the attention mechanism
+by rotating key-query products.
+Show that RoPE is an isometric transformation of the attention fiber
+(it changes which positions are attended but not the fiber entropy).
+
+\item
+Sparse attention (attending to only $k$ tokens out of $n$)
+reduces attention entropy.
+Derive the minimum $k$ needed to avoid reachability-relevant distinction collapse
+for a task with $D_{\rm RR}$ reachability-relevant distinctions in the context.
+
+\end{enumerate}

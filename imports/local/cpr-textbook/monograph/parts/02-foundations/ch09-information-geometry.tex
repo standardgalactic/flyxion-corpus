@@ -1,0 +1,241 @@
+% parts/02-foundations/ch09-information-geometry.tex
+\chapter{Information Geometry}
+\label{ch:information-geometry}
+
+\epigraph{%
+  Distance in the space of probability distributions
+  is not a matter of coordinates but of distinguishability.%
+}{---}
+
+
+\begin{phenonote}
+Two beliefs can be close together or far apart, and the distance
+between them is not merely the difference in their contents.
+It is something like the effort required to update from one to the
+other --- how much evidence you would need, how many intermediate
+positions exist, whether a path between them even passes through
+positions that are coherent. Some beliefs are nearby. Others are
+further than they appear.
+\end{phenonote}
+
+\noindent
+Information geometry studies the differential geometry
+of statistical manifolds — spaces whose points are
+probability distributions. \parencite{amari2000methods}
+It is essential to the CPR framework for two reasons:
+the Fisher metric gives a canonical notion of distance
+between probability distributions over admissible continuations,
+and the KL divergence provides a non-symmetric notion of
+``how far a distribution has moved''
+that captures the directionality of information flow.
+
+The load-bearing proof of this chapter is the
+derivation of the Fisher information metric
+from the second-order expansion of KL divergence.
+
+% ── 9.1 ──────────────────────────────────────────────────────
+\section{Statistical Manifolds}
+\label{sec:statistical-manifolds}
+
+\begin{definition}[Statistical Manifold]
+\label{def:statistical-manifold}
+A \keyterm{statistical manifold} is a smooth manifold $\mathcal{S}$
+each of whose points is a probability distribution.
+We typically write
+\[
+  \mathcal{S} = \{p_{\theta}(x) : \theta \in \Theta \subseteq \R^n\}
+\]
+where $\theta$ is a coordinate system on $\mathcal{S}$.
+\end{definition}
+
+The central question is: what is the right notion of distance between $p_{\theta}$ and $p_{\theta + \mathrm{d}\theta}$?
+
+% ── 9.2 ──────────────────────────────────────────────────────
+\section{The Fisher Metric Derivation}
+\label{sec:fisher-derivation}
+
+\begin{theorem}[Fisher Metric from KL Divergence]
+\label{thm:fisher-metric}
+Let $\mathcal{S} = \{p_{\theta}\}_{\theta \in \Theta}$
+be a smooth statistical manifold.
+The second-order Taylor expansion of the KL divergence
+$D_{\mathrm{KL}}(p_{\theta} \,\|\, p_{\theta + \mathrm{d}\theta})$
+around $\theta$ defines a Riemannian metric on $\mathcal{S}$:
+\[
+  D_{\mathrm{KL}}(p_{\theta} \,\|\, p_{\theta + \mathrm{d}\theta})
+  = \tfrac{1}{2}\, g_{ij}(\theta)\, \mathrm{d}\theta^i\, \mathrm{d}\theta^j
+  + O(\|\mathrm{d}\theta\|^3),
+\]
+where
+\[
+  g_{ij}(\theta)
+  = \E_{p_{\theta}}\!\left[
+      \frac{\partial \log p_{\theta}(x)}{\partial \theta^i}
+      \frac{\partial \log p_{\theta}(x)}{\partial \theta^j}
+    \right].
+\]
+The tensor $\Fish = (g_{ij})$ is the \keyterm{Fisher information metric}.
+\end{theorem}
+
+\begin{proof}
+We expand $D_{\mathrm{KL}}(p_{\theta} \,\|\, p_{\theta + \varepsilon})$
+for small $\varepsilon \in \R^n$.
+Write $\ell(\theta, x) = \log p_{\theta}(x)$ (the log-likelihood).
+
+By Taylor's theorem:
+\[
+  \ell(\theta + \varepsilon, x)
+  = \ell(\theta, x)
+  + \varepsilon^i \partial_i \ell(\theta, x)
+  + \tfrac{1}{2} \varepsilon^i \varepsilon^j \partial_i\partial_j \ell(\theta, x)
+  + O(\|\varepsilon\|^3).
+\]
+
+Substituting into the KL divergence:
+\begin{align*}
+  D_{\mathrm{KL}}(p_{\theta} \,\|\, p_{\theta+\varepsilon})
+  &= \int p_{\theta}(x) \log \frac{p_{\theta}(x)}{p_{\theta+\varepsilon}(x)}\, \mathrm{d}x \\
+  &= -\int p_{\theta}(x)\bigl[\ell(\theta+\varepsilon,x) - \ell(\theta,x)\bigr]\, \mathrm{d}x \\
+  &= -\E_{p_{\theta}}\!\left[
+       \varepsilon^i \partial_i\ell + \tfrac{1}{2}\varepsilon^i\varepsilon^j \partial_i\partial_j\ell
+     \right] + O(\|\varepsilon\|^3).
+\end{align*}
+
+\emph{First-order term vanishes.}
+Since $\int p_{\theta}(x)\, \mathrm{d}x = 1$, differentiating gives
+$\E_{p_{\theta}}[\partial_i \ell] = 0$ (score function has zero mean).
+So the first-order term $-\varepsilon^i \E[\partial_i \ell] = 0$.
+
+\emph{Second-order term.}
+For the Hessian term, we use the identity
+$\partial_i \partial_j \ell
+= \partial_i\partial_j \log p_{\theta}
+= \frac{\partial_i\partial_j p_{\theta}}{p_{\theta}}
+  - \frac{\partial_i p_{\theta} \cdot \partial_j p_{\theta}}{p_{\theta}^2}
+= \frac{\partial_i\partial_j p_{\theta}}{p_{\theta}} - (\partial_i\ell)(\partial_j\ell)$.
+
+Taking expectation:
+$\E_{p_{\theta}}[\partial_i\partial_j\ell]
+= \int \partial_i\partial_j p_{\theta}\, \mathrm{d}x - \E[(\partial_i\ell)(\partial_j\ell)]
+= 0 - g_{ij}(\theta)$,
+where the integral vanishes by differentiation under the integral sign
+(normalisation condition).
+
+Therefore:
+\[
+  D_{\mathrm{KL}}(p_{\theta} \,\|\, p_{\theta+\varepsilon})
+  = \tfrac{1}{2} \varepsilon^i \varepsilon^j g_{ij}(\theta) + O(\|\varepsilon\|^3). \qed
+\]
+\end{proof}
+
+% ── 9.3 ──────────────────────────────────────────────────────
+\section{Properties of the Fisher Metric}
+\label{sec:fisher-properties}
+
+\begin{proposition}[Positive Semi-Definiteness]
+\label{prop:fisher-psd}
+The Fisher metric $\Fish = (g_{ij})$ is positive semi-definite.
+It is strictly positive definite iff the model $\{p_{\theta}\}$
+is \emph{identifiable}: $\theta \neq \theta'$ implies
+$p_{\theta} \neq p_{\theta'}$ a.e.
+\end{proposition}
+
+\begin{proof}
+For any vector $v \in \R^n$:
+\[
+  v^i v^j g_{ij}(\theta)
+  = \E_{p_{\theta}}\!\left[\bigl(v^i \partial_i \log p_{\theta}(x)\bigr)^2\right]
+  \ge 0,
+\]
+with equality iff $v^i \partial_i \log p_{\theta} = 0$ a.e.
+\end{proof}
+
+\begin{theorem}[Cramér–Rao Bound]
+\label{thm:cramer-rao}
+For any unbiased estimator $\hat\theta$ of $\theta$
+based on an observation $X \sim p_{\theta}$,
+\[
+  \Cov(\hat\theta) \ge \Fish^{-1}(\theta)
+\]
+(in the Loewner order on positive definite matrices).
+\end{theorem}
+
+\begin{proof}
+Let $\hat\theta(x)$ be an unbiased estimator of $\theta$,
+so $\E_\theta[\hat\theta] = \theta$.
+Differentiating: $\int \hat\theta(x) \partial_\theta p_\theta(x)\,\mathrm{d}x = 1$.
+By the Cauchy-Schwarz inequality:
+\[
+  1 = \left(\int \hat\theta \cdot \partial_\theta\log p_\theta \cdot p_\theta\,\mathrm{d}x\right)^2
+  \le \operatorname{Var}_\theta(\hat\theta)\cdot
+      \int (\partial_\theta\log p_\theta)^2 p_\theta\,\mathrm{d}x
+  = \operatorname{Var}_\theta(\hat\theta) \cdot \mathcal{I}(\theta).
+\]
+Rearranging: $\operatorname{Var}_\theta(\hat\theta) \ge 1/\mathcal{I}(\theta)$.
+In the multi-parameter case, the same argument with matrix Cauchy-Schwarz
+gives the matrix bound $\operatorname{Cov}(\hat\theta) \ge \mathcal{I}(\theta)^{-1}$
+in the Loewner ordering. \qed
+\end{proof}
+
+The Cramér–Rao bound says the Fisher metric bounds
+how precisely any experiment can distinguish nearby distributions.
+Large Fisher curvature means nearby distributions are
+easy to distinguish — high sensitivity.
+Small Fisher curvature means they are hard to distinguish —
+low sensitivity, high ambiguity.
+\mnote{Fisher degeneracy (\chref{ch:fisher-geometry}):
+when $\Fish$ becomes singular,
+nearby points on the admissibility manifold
+become informationally indistinguishable.}
+
+% ── 9.4 ──────────────────────────────────────────────────────
+\section{Geodesics and Admissibility Curvature}
+\label{sec:info-geodesics}
+
+The Fisher metric equips $\mathcal{S}$ with a Riemannian structure.
+The geodesics of this structure are the paths of
+\emph{minimum information cost} between two distributions.
+
+In the admissibility geometry framework
+(Part~\ref{part:admissibility}),
+the statistical manifold is the space of
+\emph{continuation distributions} $p_x$ at each state $x$:
+\[
+  p_x(\gamma) = P(\text{continuation from } x \text{ is } \gamma
+                  \mid \text{system is at } x).
+\]
+The Fisher metric on this space measures how quickly
+continuation distributions change as we move through the state space.
+High curvature in this Fisher geometry = nearby states have
+rapidly diverging continuations = a reachability-relevant distinction.
+
+\section*{Exercises}
+
+\begin{enumerate}[label=\textbf{9.\arabic*.}, leftmargin=3em]
+
+\item
+Compute the Fisher metric for the Gaussian family
+$p_{\theta}(x) = \mathcal{N}(\mu, \sigma^2)$
+with $\theta = (\mu, \sigma)$.
+Show it is the hyperbolic metric on the upper half-plane.
+
+\item
+Prove the alternative representation:
+$g_{ij}(\theta) = -\E_{p_{\theta}}[\partial_i\partial_j \log p_{\theta}(x)]$.
+(This is often computationally more convenient.)
+
+\item
+Let $p_{\theta}$ be the Bernoulli($\theta$) distribution on $\{0,1\}$.
+Compute $g(\theta) = \frac{1}{\theta(1-\theta)}$.
+Interpret why the metric diverges as $\theta \to 0$ or $\theta \to 1$:
+nearby Bernoulli distributions near the boundary
+are easily distinguished.
+
+\item
+Show that the Fisher metric is invariant under
+sufficient statistics: if $T: \mathcal{X} \to \mathcal{Y}$
+is sufficient for $\theta$, then the Fisher metric
+computed from $T(X)$ equals the Fisher metric computed from $X$.
+(This is the information-geometric version of sufficiency.)
+
+\end{enumerate}
