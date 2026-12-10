@@ -1,0 +1,1475 @@
+\documentclass[11pt,oneside]{report}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper,margin=1.15in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{stmaryrd}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{listings}
+\usepackage{setspace}
+\usepackage[hidelinks]{hyperref}
+\def\UrlBreaks{\do\/\do\-\do\.}
+\setstretch{1.08}
+\setlength{\parindent}{1.4em}
+\setlength{\parskip}{0.2em}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[chapter]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\X}{\mathcal{X}}
+\newcommand{\Y}{\mathcal{Y}}
+\newcommand{\R}{\mathcal{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Hent}{\mathrm{H}}
+\newcommand{\Hmin}{\mathrm{H}_\infty}
+\newcommand{\Ment}{\mathrm{I}}
+\newcommand{\bits}{\{0,1\}}
+
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,columns=fullflexible,keepspaces=true,frame=single,xleftmargin=0.5em,xrightmargin=0.5em}
+
+\title{The Geometry of Concealment}
+\author{Flyxion}
+
+\begin{document}
+\pagestyle{plain}
+\pagenumbering{roman}
+\thispagestyle{empty}
+
+\begin{center}
+{\LARGE\bfseries The Geometry of Concealment}\\[0.8em]
+{\large Information-Theoretic Irrecoverability, Novel Cryptographic Constructions, and the Limits of Formal Verification}\\[1.6em]
+{\large Flyxion}\\[0.3em]
+Independent Researcher\\[0.3em]
+December 2026
+\end{center}
+
+\vspace{1.4em}
+\begin{center}\textbf{Abstract}\end{center}
+\begin{quotation}
+\noindent Cryptography is usually presented as a contest between increasingly sophisticated constructions and increasingly powerful computational adversaries. This monograph develops a complementary account in which security is a property of the set of originals that remain compatible with an observation, and in which computational hardness is one of several ways of making that set difficult to search. We define reconstruction classes, adversarial evidence, and the informational advantage of authorized observers, and concealment relative to a question. We prove a conservation result showing that exact authorized reconstruction requires secret information at least as large as the ambiguity it removes, and we show that deterministic derivation of transformation parameters from public substrates, such as literary corpora, contributes no secret entropy. Five families of exploratory constructions are analysed, none of which is offered as a deployable primitive. The theory is then applied to three boundary questions: the gap between an asymptotic quantum algorithm and an operational cryptanalytic capability, using the lattice papers released on 30 November 2026 and the public discussion that preceded them as a case study drawn from secondary reports; the guarantees and limits of machine-checked proofs and repository hashes; and the ethics of disclosure when withholding technical detail is justified but withholding interpretive context is not. A computational appendix reports exact calculations of ambiguity under averaging and of its refinement by evidence. The unifying claim is that inference cannot manufacture evidence that an observation does not contain, that mathematical possibility does not entail physical capability, and that formal verification cannot certify the adequacy of its own premises.
+\end{quotation}
+
+\vspace{2.2em}
+\noindent\textbf{Keywords:} reconstruction class; conditional entropy; secret-conditioned transformation; perfect secrecy; lattice cryptography; formal verification; disclosure.
+
+\clearpage
+\pagenumbering{arabic}
+\tableofcontents
+\clearpage
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{The Excess of Mathematical Possibility}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+Wigner's celebrated observation that mathematics is unreasonably effective in the natural sciences \cite{wigner1960} is usually read as a remark about the surprising fit between formal structure and physical regularity. It admits a converse reading that is at least as instructive for the study of security. The collection of mathematically admissible structures is vastly larger than the collection of structures that a physical universe, with its finite energy, finite precision, finite memory and finite time, can instantiate. A theorem is a statement about the former collection. A capability is a statement about the latter. Nothing in the practice of proof forces the two to coincide, and a great deal of confusion in public discussion of cryptography arises from treating the existence of a valid construction as though it were evidence of an available instrument.
+
+Cryptography is the discipline in which this confusion is most costly, because its central objects are defined by a relationship between an adversary and a resource bound. A scheme is secure against adversaries who can perform at most so much computation, observe so many ciphertexts, and hold so much side information. When a new algorithm appears, the question that matters is not whether it is correct but where its resource requirements fall relative to those bounds. An algorithm that is correct, asymptotically superior and physically unrealizable at relevant parameters is a mathematical contribution of real value and an operational capability of no value at all. The literature has a name for such algorithms: galactic \cite{lipton2013}. The term records the fact that the crossover point at which the algorithm overtakes its predecessors lies beyond any input size that could be stored in the observable universe.
+
+The argument of this monograph proceeds from the observation that three distinct limitations are routinely collapsed into one. The first concerns evidence. An observation that does not determine its source cannot be made to determine it by applying more inference, however powerful, because inference is a function of the evidence and cannot enlarge it. The second concerns physical realization. A mathematical possibility is not a physical capability, and the passage from the first to the second is mediated by resource accounting that cannot be skipped. The third concerns verification. A machine-checked proof establishes that a conclusion follows from stated definitions and axioms, and it is silent on whether those definitions faithfully represent the problem that motivated them. Each limitation is elementary when stated alone. Their joint neglect is what permits a rumour about a theoretical paper to be heard as a statement about the safety of banking.
+
+A ladder of six claims will recur throughout. The first is that a mathematically valid algorithm exists. The second is that it improves asymptotically on known algorithms under stated conditions. The third is that it provides a concrete advantage at parameters of cryptographic interest. The fourth is that hardware capable of executing it exists. The fifth is that it constitutes a practical attack on a deployed system. The sixth is that it compromises contemporary encryption in general. Each rung requires independent evidence, and establishing one rung does not establish any higher rung. The distinction is not peculiar to quantum cryptanalysis. It applies equally to claims about artificial intelligence, to claims about verification, and to claims about the concealment properties of any transformation whatever.
+
+The monograph is organized in four movements. The first, comprising Chapters~1 to 3, concerns the epistemology of formal representation: what a formal system can and cannot certify, and why the historical attempt to represent common sense exhaustively exposes the difference between deducing and reconstructing. The second, Chapters~4 to 10, develops the theory of reconstruction classes and proves the information-theoretic limits that constrain every construction, including those proposed here. The third, Chapters~11 to 13, applies the theory to a recent public episode in which a quantum algorithm for structured lattices was announced after a period of speculation, and examines verification infrastructure and disclosure practice. The fourth, Chapters~14 and 15, describes an experimental programme and states the concluding synthesis. A computational appendix gives the exact calculations on which the tables of Chapter~14 are based.
+
+A word on method and on the status of the constructions. The exploratory families of Chapter~8 are presented as objects of study. None is claimed to be a secure primitive, and the analysis of each is directed at locating exactly where its concealment comes from and where it fails. The established theory of Shannon \cite{shannon1949} supplies the benchmark against which every construction is evaluated, and the benchmark is unforgiving: it will be shown that any scheme with exact authorized reconstruction must carry secret information at least as large as the ambiguity it intends to impose on an adversary. The contribution of the geometric language is organizational. It makes it possible to state in one vocabulary what is destroyed, what is concealed, what is merely hard to compute, and what an observer with given evidence can recover.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{The Formalization Boundary}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+Every application of formal methods begins with a translation. A physical process, an empirical observation, a protocol description or a natural-language claim is mapped into a formal language, and the machinery of derivation then operates on the image of that mapping. Let $\mathcal N$ denote the collection of natural-language or empirical descriptions of interest and let $\mathcal L$ denote a formal language equipped with a derivability relation $\vdash$. A formalization is a map $F:\mathcal N\to\mathcal L$. A theorem prover may establish
+\[
+F(P_1),\ldots,F(P_n)\vdash F(Q),
+\]
+and the certificate it produces is complete and unimpeachable as a statement about $\mathcal L$. It is not, and cannot be, a statement about the adequacy of $F$. The prover verifies the passage from $F(P_i)$ to $F(Q)$. The passage from $P_i$ to $F(P_i)$ and from $F(Q)$ back to $Q$ lies outside its jurisdiction.
+
+\begin{definition}[Semantic setting]
+Let $\Omega$ be a set of states of the world. Each natural-language claim $P\in\mathcal N$ has an informal content $[P]\subseteq\Omega$, the set of states in which it holds, and each formal sentence $\varphi\in\mathcal L$ has a formal content $\llbracket\varphi\rrbracket\subseteq\Omega$ under a fixed interpretation. Derivability is sound when $\Gamma\vdash\varphi$ implies $\bigcap_{\gamma\in\Gamma}\llbracket\gamma\rrbracket\subseteq\llbracket\varphi\rrbracket$.
+\end{definition}
+
+\begin{definition}[Transferring formalization]
+A formalization $F$ is \emph{premise-safe} for $P$ when $[P]\subseteq\llbracket F(P)\rrbracket$, so that the formal premise is no stronger than the informal one. It is \emph{conclusion-safe} for $Q$ when $\llbracket F(Q)\rrbracket\subseteq[Q]$, so that the formal conclusion is no weaker than the informal one.
+\end{definition}
+
+\begin{proposition}[Safe formalizations transfer derivations]\label{prop:transfer}
+Suppose derivability is sound, $F$ is premise-safe for each of $P_1,\ldots,P_n$ and conclusion-safe for $Q$, and $F(P_1),\ldots,F(P_n)\vdash F(Q)$. Then $[P_1]\cap\cdots\cap[P_n]\subseteq[Q]$.
+\end{proposition}
+
+\begin{proof}
+Premise-safety gives $\bigcap_i[P_i]\subseteq\bigcap_i\llbracket F(P_i)\rrbracket$. Soundness gives $\bigcap_i\llbracket F(P_i)\rrbracket\subseteq\llbracket F(Q)\rrbracket$. Conclusion-safety gives $\llbracket F(Q)\rrbracket\subseteq[Q]$. Chaining the three inclusions yields the claim.
+\end{proof}
+
+\begin{remark}[Sufficiency and necessity]
+The conditions of Proposition~\ref{prop:transfer} are sufficient for the transfer of a derivation. They are not individually necessary: a particular transfer may succeed without them, for instance when a strengthened premise happens to follow from the remaining premises. The proposition asserts no equivalence, and the claim made of it in later chapters is only that derivability alone supplies no ground for the transfer.
+\end{remark}
+
+The proposition is elementary, and its force lies in the direction of the safety conditions. A formalization that strengthens a premise, for instance by replacing a hypothesis about typical behaviour with a universally quantified one, may make a derivation go through that would fail for the informal claim. A formalization that weakens a conclusion, for instance by proving a bound for a toy parameter regime and reporting it as a bound for deployed parameters, may succeed without establishing what the informal claim asserts. Neither failure is visible to the proof checker. Both are visible to a reader who asks how the formal statement was obtained from the informal one, and neither can be detected by increasing the strength of the prover.
+
+Cryptographic security proofs make the issue vivid because the formalization is layered. A scheme is described in prose, formalized as an algorithm, analysed against a formal adversary model, and reduced to a formal hardness assumption. At each layer the relationship between the formal object and its informal counterpart is a modelling decision. The adversary model fixes what the adversary may query, observe and compute. The hardness assumption fixes which problem is taken to be intractable and with what parameters. An implementation adds a further layer, in which side channels, randomness sources and error handling determine whether the algorithm that was analysed is the algorithm that runs. A security proof is conditional on all of these, and its conclusion is correspondingly conditional: the scheme is secure in the model, under the assumption, for the algorithm as specified. This is a substantial and valuable guarantee. It is not the unconditional guarantee that colloquial reports of a proof are heard to convey.
+
+The same analysis applies to the question of whether a formal statement is scientifically consequential. A true theorem about a definition is a theorem about that definition. Whether the definition captures the object of empirical interest, and whether the theorem answers a question anyone has, are matters that lie in a different space from derivability. The framework of question-relative sufficiency, developed in earlier work by the present author \cite{flyxion2026qrs,flyxion2026lossless}, gives one way of making the point precise: a representation is adequate for a question when the answer to the question factors through the representation, and adequacy is therefore always relative to a question and never absolute. The formalization boundary is the place where this relativity is least often stated.
+
+A fivefold distinction will be used in later chapters. Artifact integrity concerns whether a given digital object, such as a repository state, is the object it is claimed to be. Formal correctness concerns whether a conclusion follows from stated premises in a stated system. Representational adequacy concerns whether the premises and conclusion faithfully represent the informal claim. Empirical validity concerns whether the informal claim holds of the world. Scientific significance concerns whether establishing the claim matters. Instruments of verification address the first two with great reliability. They are silent on the remaining three, and the confusion of the first two with the last three is the characteristic error of what may be called performative rigor.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{The Failure of Exhaustive Representation}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+The Cyc project, begun in 1984, is the longest sustained attempt to equip a machine with common sense by asserting it explicitly \cite{lenat1985,lenat1995}. Its premise was that the brittleness of expert systems derives from the absence of a broad base of ordinary knowledge, and that this base can be supplied by hand, in a formal language, at sufficient scale for general inference to take over. Decades of effort and a knowledge base reported to contain millions of assertions did not close the gap, and the reasons are instructive for the present study.
+
+The first reason is combinatorial. Ordinary statements are riddled with exceptions that are themselves riddled with exceptions. A fact that holds by default must be qualified by the conditions under which it fails, and each qualification invites further qualification. McCarthy and Hayes identified the frame and qualification problems as central obstacles to representing the effects of actions and the preconditions of their success \cite{mccarthy1969}, and Reiter's default logic \cite{reiter1980} showed how nonmonotonic inference can be formalized without eliminating the need to supply the defaults. The second reason is contextual. Assertions are true relative to contexts, contexts nest and overlap, and the selection of the context in which a statement should be read is a representational act that precedes any deduction. The third reason is economic. The cost of constructing an adequate ontology grows with the breadth of the domain, and the marginal assertion becomes progressively more expensive to elicit and verify.
+
+The lesson to be drawn is a precise one. The project did not fail because deduction was weak. Inference over the knowledge base was powerful, and the difficulty lay upstream, in the production of the premises over which inference operates. Deductive competence and the capacity to generate appropriate representations are different capacities, and the second is not obtained by amplifying the first.
+
+\begin{proposition}[Deduction extracts and does not add]\label{prop:dpi}
+Let $X$ be an unknown quantity, $Y$ an observation of it, and $Z=g(Y)$ the output of any deterministic procedure applied to the observation, including any chain of formal deductions from it. Then $\Ment(X;Z)\le\Ment(X;Y)$. If $g$ is allowed to use independent randomness the same inequality holds.
+\end{proposition}
+
+\begin{proof}
+The variables form a Markov chain $X\to Y\to Z$, so the data-processing inequality applies \cite{cover2006}.
+\end{proof}
+
+The proposition separates two senses in which an inference system may be called powerful. It may be powerful in the sense of extracting from $Y$ everything that $Y$ contains about $X$, including information that is present but computationally hard to reach. This is the sense in which cryptanalysis succeeds. It cannot be powerful in the sense of increasing the information about $X$ that is present in $Y$. When an observation fails to determine its source, the shortfall is not a computational shortfall. It is a property of the observation. The distinction between information that is difficult to recover and information that is insufficiently determined by the evidence is the hinge on which the following chapters turn.
+
+The bearing on automated deduction is direct. A system able to verify arbitrary proofs, or to search proof space with superhuman efficiency, remains confined to the closure of the premises it is given. Its conclusions are as well grounded as its formalization of the problem, and the acquisition of that formalization is a task that proof search does not perform. The historical record of Cyc is therefore not an argument that machine reasoning is limited. It is an argument that the supply of adequate premises is a separate problem with its own costs, and that claims about the reach of deduction should be accompanied by an account of where the premises come from.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Cryptography as an Inverse Problem}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+The conventional presentation of cryptography begins with algorithms: block ciphers, public-key systems, signature schemes. The present treatment begins one step earlier, with the general problem of reconstructing an unknown object from a transformed observation. Encryption is then a special case, distinguished by the presence of a party who holds supplementary information that makes reconstruction easy.
+
+\section{Reconstruction classes}
+
+Throughout, $\X$ and $\Y$ are finite sets unless stated otherwise, logarithms are to base two, and entropies are in bits.
+
+\begin{definition}[Reconstruction class]
+Let $T:\X\to\Y$ be a transformation. The reconstruction class of an observation $y\in\Y$ is
+\[
+\R_T(y)=\{x\in\X:\ T(x)=y\}.
+\]
+\end{definition}
+
+The reconstruction classes of $T$ partition $\X$ into the fibres of $T$. Two limiting cases are worth recording. If $T$ is injective, every nonempty class is a singleton and the observation determines its source in principle, whatever the cost of computing the inverse. If $T$ is constant, a single class contains all of $\X$ and the observation carries no information. Security questions live between these extremes, and the geometry of the partition, namely the sizes of its cells and the distribution of probability over them, is what the following definitions measure.
+
+\begin{definition}[Ambiguity]
+For an observation $y$ in the image of $T$, the combinatorial ambiguity is $A_T(y)=\log|\R_T(y)|$. When $X$ is a random variable on $\X$ and $Y=T(X)$, the probabilistic ambiguity is the conditional entropy $\Hent(X\mid Y)$.
+\end{definition}
+
+Combinatorial ambiguity counts candidates and ignores their probabilities. A large class may still contain one overwhelmingly probable member, in which case the observer's uncertainty is small despite the size of the class. The probabilistic measure corrects this, and a further measure, the average guessing probability, captures the worst case more sharply.
+
+\begin{definition}[Guessing probability and min-entropy]
+Given a joint distribution of $(X,Y)$, the average guessing probability is $\sum_y\max_x\Pr[X=x,Y=y]$, and the average min-entropy is its negative logarithm, denoted $\Hmin(X\mid Y)$ \cite{dodis2008}.
+\end{definition}
+
+\begin{proposition}[Entropy of a deterministic transformation]\label{prop:fibre}
+Let $X$ be uniform on $\X$ and $Y=T(X)$. Then
+\[
+\Hent(X\mid Y)=\sum_{y}\Pr[Y=y]\,\log|\R_T(y)|=\Hent(X)-\Hent(Y).
+\]
+\end{proposition}
+
+\begin{proof}
+Conditional on $Y=y$, $X$ is uniform on $\R_T(y)$, so $\Hent(X\mid Y=y)=\log|\R_T(y)|$, and averaging gives the first equality. Since $Y$ is a function of $X$, $\Hent(Y\mid X)=0$, and the chain rule $\Hent(X)+\Hent(Y\mid X)=\Hent(Y)+\Hent(X\mid Y)$ gives the second equality.
+\end{proof}
+
+The second form shows that for a deterministic transformation of a uniform input the residual ambiguity is exactly the entropy that the transformation discards. A transformation that compresses a great deal destroys a great deal. This is not yet cryptography, for nothing has been concealed from a party who should be able to recover it, and the following section distinguishes the cases.
+
+\section{Three kinds of difficulty}
+
+An observation may fail to reveal its source for at least three different reasons, and the conflation of these reasons is a recurrent source of error. The first is destruction: the transformation is many-to-one, and the information that would distinguish members of a fibre is absent from the observation. The second is computational hardness: the transformation is injective, or nearly so, but computing the inverse requires resources beyond the adversary's bound. The third is secrecy: the transformation is injective for each value of a parameter, the parameter is unknown to the adversary, and the ambiguity arises from uncertainty about the parameter. These differ in their relationship to computational power. Destruction is unaffected by it. Hardness is, by definition, relative to it. Secrecy is unaffected by it in the information-theoretic setting and relative to it in the computational setting.
+
+Part of the work of the following chapters is to show that useful constructions combine these sources in particular proportions, and that the conservation law of Chapter~6 constrains the combination: whatever ambiguity an authorized party is able to resolve must be paid for by secret information of at least the same size.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Information Destruction and Irrecoverability}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+Two everyday examples illustrate irreversible information loss in a form that requires no cryptographic machinery. An argument presented in public usually omits premises that the speaker regards as obvious, and a listener who tries to reconstruct the full argument from the stated portion confronts many completions that are equally consistent with what was said. A digital image whose pixels are replaced by block averages retains the mean intensity of each block and discards the arrangement within it, and many distinct images share the same averaged version. In both cases the transformation is public. Everyone knows that premises were omitted and everyone knows that blocks were averaged. Publicity of the transformation does not restore what it discarded.
+
+\section{Averaging as a model of destruction}
+
+Consider the simplest quantitative model. Let $T(x_1,\ldots,x_n)=\frac1n\sum_{i=1}^nx_i$ act on $n$-tuples drawn from a finite set of numerical values. The output determines the sum and nothing else, so the reconstruction class of an output is the set of all tuples with that sum. For binary inputs the count is classical.
+
+\begin{proposition}[Binary averaging]\label{prop:binavg}
+Let $X$ be uniform on $\bits^n$ and let $Y=\sum_iX_i$ be the Hamming weight, which is in bijection with the average. Then $|\R_T(s)|=\binom ns$, and
+\[
+\Hent(X\mid Y)=n-\Hent(Y)=n-\tfrac12\log\!\Big(\frac{\pi e n}{2}\Big)+O(1/n),
+\]
+where $\Hent(Y)$ is the entropy of a Binomial$(n,\tfrac12)$ variable.
+\end{proposition}
+
+\begin{proof}
+The fibre over weight $s$ is the set of binary strings of weight $s$, of size $\binom ns$. Proposition~\ref{prop:fibre} gives $\Hent(X\mid Y)=n-\Hent(Y)$. The entropy of the binomial distribution with parameter one half has the stated asymptotic expansion, which follows from the normal approximation to the point probabilities.
+\end{proof}
+
+The result has a feature that deserves emphasis. Averaging a vector of $n$ bits discards all but about $\tfrac12\log n$ bits, so almost the entire entropy of the input is irrecoverably absent from the output. Yet averaging is plainly not a cipher. No authorized party can reconstruct the input from the average, and the ambiguity applies to everyone equally. The transformation conceals from all observers, including those it was meant to serve. Table~\ref{tab:avg} in Chapter~14 gives exact values.
+
+\section{A taxonomy of related operations}
+
+Averaging, lossy compression, statistical inference, concealment and reversible encryption are related and not interchangeable. The following definitions fix the vocabulary used from here on.
+
+\begin{definition}[Classification of transformations]
+Let $T_\theta:\X\to\Y$ be a family of transformations indexed by a parameter $\theta$ drawn from a set $\Theta$. The family is
+(i) \emph{destructive} if every $T_\theta$ is non-injective and the parameter, if any, is public; (ii) \emph{lossy} if it is destructive and is designed so that a specified distortion measure between $x$ and a reconstruction $\hat x(y)$ is small on average; (iii) \emph{hiding} if each $T_\theta$ is injective and $\theta$ is secret, so that ambiguity arises only from uncertainty about $\theta$; (iv) \emph{hybrid} if some $T_\theta$ are non-injective and $\theta$ is partly secret.
+
+\end{definition}
+
+Statistical inference is not a transformation of the data but an operation on the observation: it produces a posterior over $\R_T(y)$ and is the means by which an adversary converts a reconstruction class into a ranked list of candidates. A hiding family has the property that, for each fixed $\theta$, the observation $y$ has exactly one preimage, and the adversary's set of candidates is $\{T_\theta^{-1}(y):\theta\in\Theta\}$, which has at most $|\Theta|$ elements.
+
+\begin{proposition}[Hiding ambiguity is bounded by the parameter space]\label{prop:hidebound}
+In a hiding family with parameter $K$ independent of $X$, $\Hent(X\mid Y)\le\Hent(K)\le\log|\Theta|$.
+\end{proposition}
+
+\begin{proof}
+$X$ is a function of $(Y,K)$, namely $X=T_K^{-1}(Y)$, so $\Hent(X\mid Y)\le\Hent(X,K\mid Y)=\Hent(K\mid Y)+\Hent(X\mid Y,K)=\Hent(K\mid Y)\le\Hent(K)$.
+\end{proof}
+
+The proposition formalizes the intuition behind Kerckhoffs' principle \cite{kerckhoffs1883}: when the transformation family is public, all concealment in a hiding scheme resides in the secret parameter. A scheme of the hiding type cannot be more ambiguous than its key space is large, however intricate the family.
+
+\section{What the distinctions forbid}
+
+Three inferences that are tempting and invalid follow from the taxonomy. The first is that a transformation which is destructive for everyone is thereby protective for someone. Destruction protects only against the reconstruction of the discarded information, and it protects the discarded information from the intended recipient as well. The second is that a transformation which is hard to invert is thereby ambiguous. A permutation of a large set may be difficult to invert without a key and has singleton fibres, so its security is computational and conditional. The third is that a transformation which has large fibres thereby conceals a particular secret. Large fibres conceal what varies within the fibre. If the secret is a function of the observation, such as the sum in the averaging example, the secret is not concealed at all. This last point is the basis of the leakage of preserved observables studied in Chapter~8.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Secret-Conditioned Reconstruction}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+The preceding chapters considered a single transformation. Cryptographic use requires a family of transformations indexed by secret information, together with a recipient who holds enough supplementary information to resolve the ambiguity that an outside observer faces.
+
+\begin{definition}[Secret-conditioned scheme]
+A secret-conditioned scheme consists of a finite message space $\X$, a finite observation space $\Y$, a random variable $K$ over a key space with distribution independent of the message $X$, a possibly randomized transformation $T_K:\X\to\Y$, and a reconstruction map $D:\Y\times\mathcal S\to\X$ together with a supplementary-information variable $S$ held by the authorized party. The scheme is \emph{exactly reconstructible} if $D(T_K(X),S)=X$ with probability one.
+\end{definition}
+
+The supplementary information $S$ may be the key $K$ itself, a function of it, or a share of it. The adversary observes $Y=T_K(X)$ and holds evidence $E_{\mathrm{adv}}$ that may include public side information. The objective stated informally is that the authorized reconstruction class be narrow while the adversarial one remains broad. The conservation law that follows shows precisely how narrow and how broad these can be made, and at what price.
+
+\begin{theorem}[Conservation of reconstructive information]\label{thm:conservation}
+Let $E$ be the adversary's background evidence, jointly distributed with the other variables, and suppose that the authorized party can reconstruct the message, $\Hent(X\mid Y,E,S)=0$. This holds in particular in an exactly reconstructible scheme, whatever $E$ may be. Then
+\[
+\Hent(X\mid Y,E)=\Ment(X;S\mid Y,E)\le\Hent(S\mid Y,E)\le\Hent(S).
+\]
+With trivial evidence this reads $\Hent(X\mid Y)=\Ment(X;S\mid Y)\le\Hent(S\mid Y)\le\Hent(S)$.
+\end{theorem}
+
+\begin{proof}
+Exact reconstruction means $X=D(Y,S)$, so $\Hent(X\mid Y,E,S)=0$ for any $E$. Then $\Ment(X;S\mid Y,E)=\Hent(X\mid Y,E)-\Hent(X\mid Y,E,S)=\Hent(X\mid Y,E)$. Mutual information is bounded by the entropy of either argument conditioned on the common variables, so $\Ment(X;S\mid Y,E)\le\Hent(S\mid Y,E)$, and conditioning reduces entropy, giving $\Hent(S\mid Y,E)\le\Hent(S)$.
+\end{proof}
+
+The theorem is a precise form of the statement that intelligence, or any other resource of the adversary, cannot manufacture missing evidence, read from the side of the defender. The ambiguity $\Hent(X\mid Y)$ that an observer without $S$ faces is bounded above by the entropy of the supplementary information that resolves it for the authorized observer. A designer who wishes the adversary to face $a$ bits of residual uncertainty must give the recipient at least $a$ bits of secret. No arrangement of transformations, public corpora or compositions can alter this accounting. The extension to background evidence makes the accounting relative to what the adversary already knows: evidence that partly determines $S$ reduces the term $\Hent(S\mid Y,E)$ and with it the ambiguity that the scheme can impose.
+
+\begin{corollary}[Shannon's key-length bound]\label{cor:shannon}
+If a scheme is exactly reconstructible with $S=K$ and achieves perfect secrecy, $\Ment(X;Y)=0$, then $\Hent(K)\ge\Hent(X)$.
+\end{corollary}
+
+\begin{proof}
+Perfect secrecy gives $\Hent(X\mid Y)=\Hent(X)$. Theorem~\ref{thm:conservation} gives $\Hent(X\mid Y)\le\Hent(K)$.
+\end{proof}
+
+This is Shannon's theorem on the length of the key in a perfectly secret system \cite{shannon1949}, and the one-time pad of Vernam \cite{vernam1926} meets it with equality. Every construction in this monograph that aims at information-theoretic concealment must satisfy the same accounting. The bound is a requirement on entropy and not a statement of structural equivalence to exclusive-or encryption: the one-time pad is one way of meeting it, threshold sharing is another, and other perfectly secret constructions exist. A construction either meets the accounting, or falls short of perfect secrecy by a quantifiable amount, or relies on a computational assumption that lies outside the scope of the theorem.
+
+\begin{definition}[Authorized advantage]
+Let $E_{\mathrm{adv}}$ and $E_{\mathrm{auth}}$ be the evidence available to the adversary and to the authorized party respectively. The authorized advantage is
+\[
+\Delta_{\mathrm{auth}}=\Hent(X\mid Y,E_{\mathrm{adv}})-\Hent(X\mid Y,E_{\mathrm{auth}}).
+\]
+\end{definition}
+
+\begin{proposition}[Advantage as conditional information]\label{prop:advantage}
+If $E_{\mathrm{adv}}$ is a function of $E_{\mathrm{auth}}$, then $\Delta_{\mathrm{auth}}=\Ment(X;E_{\mathrm{auth}}\mid Y,E_{\mathrm{adv}})\ge0$.
+\end{proposition}
+
+\begin{proof}
+Because $E_{\mathrm{adv}}$ is a function of $E_{\mathrm{auth}}$, conditioning on $(Y,E_{\mathrm{auth}})$ conditions on $(Y,E_{\mathrm{adv}},E_{\mathrm{auth}})$, and the difference of the two conditional entropies is by definition the conditional mutual information, which is nonnegative.
+\end{proof}
+
+The quantity $\Delta_{\mathrm{auth}}$ is a measure of informational asymmetry. It is not a security definition. A scheme with a large advantage may nonetheless be insecure because the adversary's posterior over the reconstruction class is sharply peaked, or because the adversary's evidence grows after the scheme is deployed, as Chapter~9 shows. The quantity is useful because it is computable for small models and because it makes the cost of asymmetry visible: by Theorem~\ref{thm:conservation}, it cannot exceed the entropy of the secret.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Literary Seeds and Arbitrary Transformation Families}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+A recurrent design idea in amateur and exploratory cryptography is to derive the parameters of a transformation from a rich shared artifact: a novel, a musical score, an image, a historical record. The appeal is intuitive. The artifact is complex, both parties can obtain it, and traversing it according to a secret rule seems to produce intricate and unpredictable behaviour. A text such as \emph{Moby-Dick} is a representative example, with on the order of a million characters and a structure that no one would describe as simple.
+
+The analysis requires one distinction above all: the complexity of the substrate is not the entropy of the secret. Complexity in the sense of descriptive intricacy is a property of an object known to the adversary. Entropy, in the sense that matters for security, is a property of what the adversary does not know.
+
+\begin{definition}[Substrate-derived family]
+Let $P$ be a public substrate, a fixed finite object known to all parties including the adversary. A substrate-derived family is a family $T_{F(P,K)}$ in which the transformation parameter is computed by a public deterministic function $F$ from the substrate and a secret $K$.
+\end{definition}
+
+\begin{theorem}[Public substrates contribute no secret entropy]\label{thm:substrate}
+In a substrate-derived scheme with exact reconstruction in which the authorized party holds $K$ and the decoder is a public function $D(Y,K,P)$, the adversary who knows $P$ satisfies
+\[
+\Hent(X\mid Y,P)\le\Hent(K\mid Y,P)\le\Hent(K).
+\]
+In particular, the ambiguity faced by an adversary is bounded by the entropy of the key, regardless of the size or complexity of $P$.
+\end{theorem}
+
+\begin{proof}
+Since $X=D(Y,K,P)$, the triple $(Y,P,K)$ determines $X$, so $\Hent(X\mid Y,P)\le\Hent(X,K\mid Y,P)=\Hent(K\mid Y,P)+0\le\Hent(K\mid P)$. The key is independent of the public substrate, so $\Hent(K\mid P)=\Hent(K)$.
+\end{proof}
+
+The theorem is a special case of the conservation law, and the specialization is instructive because it addresses the most common misconception directly. Enlarging $P$ may enlarge the space of transformations that a given key can select, but it cannot enlarge the number of bits of uncertainty about which transformation was selected beyond the entropy of the key. If the key is an offset into the text, its entropy is at most the logarithm of the length of the text. A text of $1.2\times10^6$ characters supports about $20$ bits (Table~\ref{tab:other} in Chapter~14), a space that can be enumerated in a fraction of a second. The size of the text suggests a vast key space and the entropy of an offset disposes of the impression.
+
+\begin{remark}[What the substrate can legitimately provide]
+A public substrate can serve three roles that do not require it to contribute entropy. It can provide a convenient source of structure from which to define a large family of transformations, so that the family is expressive. It can serve as a shared coordinate system that both parties can compute in, reducing the need to transmit parameters. And it can supply a source of well-defined, reproducible test instances for experiments. In each role the secret entropy resides in the key, and any claim for the security of the scheme must be evaluated as a claim about the key.
+\end{remark}
+
+\begin{remark}[Obscurity is not entropy]
+Making the family of transformations intricate raises the cost of reverse engineering a scheme whose description is unknown. By Kerckhoffs' principle \cite{kerckhoffs1883} a scheme must be secure when its description is known to the adversary, so the intricacy of an undisclosed description is not a security property. The analysis above treats the family as public for this reason.
+\end{remark}
+
+This chapter is therefore deliberately deflationary about the role of literary substrates in security, and constructive about their role in experimentation. Chapter~14 returns to substrate-derived families as test instances whose reconstruction ambiguity can be measured exactly.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Novel Cryptographic Construction Families}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+This chapter surveys five candidate families of constructions that the reconstruction-geometry viewpoint suggests. They are offered as objects of analysis. For each family the question is where its concealment comes from, how much of it survives the conservation law, and which known construction it approximates. The novelty of any member relative to the existing literature has not been established, and none is claimed to be secure for deployment.
+
+\section{Secret-conditioned partitioning}
+
+A message $x$ is divided into blocks according to a secret rule, and the blocks are transmitted or stored separately, possibly in permuted order. The concealment of the rule and of the order is a hiding mechanism in the sense of Chapter~5, and Proposition~\ref{prop:hidebound} bounds its ambiguity by the entropy of the rule. A permutation of $m$ blocks supports at most $\log(m!)$ bits, and the same bound applies to any choice of partition. The construction conceals the arrangement of the content and not the content itself: if the blocks are individually informative, as they are for natural-language text, partitioning with a small rule space reveals most of the message. Its value is as a component, for instance as a means of ensuring that no single custodian holds an informative block.
+
+\section{Reversible aggregation with private residual}
+
+Let $T(x)=\sum_ix_i\bmod q$ be public aggregation on $x\in\mathbb Z_q^n$, and let the residual be $r=(x_1,\ldots,x_{n-1})$, held privately. The pair $(T(x),r)$ determines $x$, since $x_n=T(x)-\sum_{i<n}x_i$. By Theorem~\ref{thm:conservation}, the secret $r$ must carry at least $\Hent(X\mid T(X))=(n-1)\log q$ bits for a uniform message, and it carries exactly that amount. The construction is an invertible coordinate decomposition in which one coordinate is disclosed in aggregate form and the others are retained. It is not literally a one-time pad, since nothing is added to the retained coordinates. Its entropy accounting is optimal in the sense that no retained bit is superfluous, its concealment is exactly the ambiguity $(n-1)\log q$, and the disclosed aggregate leaks $\log q$ bits, as Proposition~\ref{prop:preserved} predicts for a preserved observable.
+
+\section{Preserving selected observables while concealing others}
+
+This family aims to release a transformation that preserves a chosen set of observables, such as the mean and variance of a data set, while concealing the remaining structure. The statistical disclosure control literature, including $k$-anonymity \cite{sweeney2002} and differential privacy \cite{dwork2006,dwork2006tcc}, studies versions of this problem. The relevant limitation follows from the definitions.
+
+\begin{proposition}[Preserved observables are leaked]\label{prop:preserved}
+If a release $Y$ determines a function $f(X)$ of the secret, then $\Ment(X;Y)\ge\Hent(f(X))$ and, for uniform $X$, $\Hent(X\mid Y)\le\Hent(X)-\Hent(f(X))$.
+\end{proposition}
+
+\begin{proof}
+Since $f(X)$ is a function of $Y$, the chain $X\to Y\to f(X)$ and the data-processing inequality give $\Ment(X;Y)\ge\Ment(X;f(X))=\Hent(f(X))$. The second statement follows from $\Hent(X\mid Y)=\Hent(X)-\Ment(X;Y)$.
+\end{proof}
+
+The proposition shows that preservation and concealment trade off exactly. Every bit of the entropy of a preserved observable is a bit removed from the ambiguity budget. Differential privacy addresses the trade-off by releasing noisy versions of observables and quantifying the leakage by the privacy parameter, at the cost of exactness. The reconstruction-geometry viewpoint adds nothing to this accounting beyond a vocabulary for the fibre structure.
+
+\section{Distributed reconstruction information}
+
+Threshold secret sharing, introduced independently by Shamir and by Blakley \cite{shamir1979,blakley1979}, divides a secret into shares such that any $t$ of them reconstruct it and any $t-1$ reveal nothing. In the present language, the reconstruction class of the secret given fewer than $t$ shares is the entire message space, and given $t$ shares it is a singleton. Shamir's scheme over a field of size $q$ achieves perfect secrecy against $t-1$ shares with shares of the same size as the secret, meeting the corresponding information-theoretic lower bound. The family is thus the one member of the five that is known to be optimal, and its optimality is a consequence of the conservation law applied to each coalition of participants.
+
+\section{Adaptive disclosure of partially recoverable objects}
+
+An object is released in stages, with each stage reducing the reconstruction class by a controlled amount. The information-theoretic literature on successive refinement \cite{equitz1991} identifies conditions under which a source can be encoded in stages without loss relative to single-stage coding, and ramp secret-sharing schemes provide a cryptographic analogue in which partial sets of shares reveal partial information. The concealment properties of staged release are governed by the evidence-refinement analysis of Chapter~9, since each stage is additional evidence for the adversary. A scheme that is secure at every stage must satisfy the conservation law at every stage.
+
+\section{The unifying objective}
+
+The five families have a common structure: each controls how the geometry of the reconstruction class changes as supplementary information becomes available, and each is bounded by the same conservation law. The investigation of any new member should begin by computing, for small parameters, the exact reconstruction classes and the entropies $\Hent(X\mid Y,E)$ for the evidence structures of interest, and should proceed to claims about security only when those quantities are well understood. The experimental programme of Chapter~14 is organized in this way.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{The Geometry of Adversarial Knowledge}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+A ciphertext or released observation does not exist in isolation. The adversary may hold earlier messages, statistical models of the plaintext, environmental observations, partial knowledge of the key or of the transformation, and the results of other observers. The security of a scheme is therefore a property of the pair formed by the scheme and an evidence model, and a statement that omits the evidence model is incomplete.
+
+\begin{definition}[Evidence-relative reconstruction class]
+Let $E$ denote a body of evidence, formalized as a subset of $\X$ of originals compatible with it or, more generally, as a random variable jointly distributed with $X$. The reconstruction class relative to $E$ is
+\[
+\R(y;E)=\{x\in\X:\ T(x)=y,\ x\text{ is compatible with }E\}.
+\]
+\end{definition}
+
+\begin{lemma}[Monotonicity under evidence]\label{lem:mono}
+If $E\subseteq E'$ in the sense that $E'$ is at least as informative, then $\R(y;E')\subseteq\R(y;E)$, and for jointly distributed variables the expected conditional entropy satisfies $\Hent(X\mid Y,E')\le\Hent(X\mid Y,E)$ whenever $E$ is a function of $E'$.
+\end{lemma}
+
+\begin{proof}
+The set-theoretic statement is immediate from the definition. The entropy statement is the fact that conditioning on additional variables does not increase conditional entropy.
+\end{proof}
+
+The lemma has two parts that should be kept apart. The first concerns support: elimination of candidates is monotone, and the set of candidates compatible with consistent, nested evidence cannot grow. The second concerns expected entropy: on average, further evidence does not increase uncertainty. Neither statement says that the entropy of the posterior at a particular realized observation cannot rise. Consider a bit with $\Pr[X=1]=0.99$, whose entropy is about $0.081$ bits. An observation that moves the posterior to one half raises the entropy of that posterior to a full bit, although the expectation of the posterior entropy over all possible observations cannot exceed the prior entropy. The distinction separates elimination of possibilities, which is irreversible, from redistribution of probability among the surviving possibilities, which is not. An observation that is safe against the adversary of today may nevertheless be revealing against the adversary of next year, who will have additional evidence, because the set of candidates can only shrink and the probability can concentrate. This is the structure that underlies the collapse of anonymity analysed in earlier work by the present author \cite{flyxion2026anon}, in which individually innocuous observations become identifying once supplementary data is obtained, and it is the structure behind the practice of recording encrypted traffic for later analysis.
+
+\section{Evidence as refinement of the partition}
+
+When the evidence reveals part of the original, the geometry of refinement can be computed exactly in the model of Chapter~5.
+
+\begin{proposition}[Refinement under partial disclosure]\label{prop:refine}
+Let $X$ be uniform on $\bits^n$, let $Y=\sum_iX_i$, and let $E$ reveal $k$ of the $n$ coordinates, at positions chosen independently of $X$. Then
+\[
+\Hent(X\mid Y,E)=(n-k)-\Hent\big(\mathrm{Bin}(n-k,\tfrac12)\big).
+\]
+In particular $\Hent(X\mid Y,E)=0$ when $k\ge n-1$.
+\end{proposition}
+
+\begin{proof}
+Conditional on $E$, the revealed coordinates are known and the unrevealed $m=n-k$ coordinates are uniform and independent. Given $Y$ and $E$, the weight of the unrevealed coordinates is $Y$ minus the weight of the revealed ones, which is determined. The problem reduces to Proposition~\ref{prop:binavg} on $m$ coordinates, giving $m-\Hent(\mathrm{Bin}(m,\tfrac12))$. For $m\le1$ the weight of the unrevealed part determines it.
+\end{proof}
+
+Table~\ref{tab:refine} reports the exact values for $n=64$. A transformation that leaves 59.95 bits of ambiguity against an adversary with no evidence leaves 12.95 bits against one who knows 48 of the 64 coordinates and none at all against one who knows 63. The decline is close to one bit per revealed coordinate over most of the range, 7.9 bits over the first eight coordinates, and it flattens near the end, because the aggregate already constrains the last unknown coordinates: as the number of unknown coordinates falls from four to one, the remaining ambiguity is 1.969, 1.189, 0.500 and 0 bits. The retained ambiguity is therefore roughly proportional to the number of coordinates the adversary does not know, reduced by a term of order the logarithm of that number.
+
+\section{Reuse of a one-time pad}
+
+Key reuse in a scheme that is perfectly secret for a single message is the classical example of composition failure through evidence.
+
+\begin{proposition}[Leakage under pad reuse]\label{prop:reuse}
+Let $M_1,M_2$ be messages, $K$ a uniform pad independent of them with the same length, and $C_i=M_i\oplus K$. Then
+\[
+\Ment(M_1,M_2;\,C_1,C_2)=\Hent(M_1\oplus M_2).
+\]
+\end{proposition}
+
+\begin{proof}
+The pair $(C_1,C_2)$ is in bijection with $(C_1,\,M_1\oplus M_2)$, since $C_1\oplus C_2=M_1\oplus M_2$. Because $K$ is uniform and independent of the messages, $C_1$ is uniform and independent of $(M_1,M_2)$, hence independent of $M_1\oplus M_2$. By the chain rule, $\Ment(M_1,M_2;C_1,M_1\oplus M_2)=\Ment(M_1,M_2;C_1)+\Ment(M_1,M_2;M_1\oplus M_2\mid C_1)=0+\Hent(M_1\oplus M_2\mid C_1)=\Hent(M_1\oplus M_2)$.
+\end{proof}
+
+For uniformly random messages of $n$ bits the leakage is $n$ bits, and $n$ bits of joint uncertainty remain. For structured messages, such as natural-language text, the sum $M_1\oplus M_2$ has low entropy relative to its length and the leakage is correspondingly more damaging, because the pair of messages is far more constrained than a pair of uniform strings. Evidence about the structure of plaintext is evidence about the reconstruction class, and the theory predicts, correctly, that redundancy in the message makes key reuse more dangerous than the bound for uniform messages suggests.
+
+\section{Commitments, fingerprints and the entropy of the input}
+
+A hash of a candidate string illustrates, in miniature, every theme of this chapter. Let $h$ be a public hash function whose outputs on the candidate set $\mathcal C$ are distinct, and let $X\in\mathcal C$ be a secret input with a public prior $P$. The observation is $Y=h(X)$. Because $h$ is injective on $\mathcal C$, the reconstruction class of $Y$ is a singleton, and the unrecoverability of $X$ from $Y$ is entirely computational: the adversary must find the element of $\mathcal C$ that hashes to $Y$. If $\mathcal C$ can be enumerated, the cost is at most $|\mathcal C|$ evaluations of $h$. If the adversary has a model of $P$, the expected number of evaluations when candidates are tried in order of decreasing probability is the guesswork of $X$, which Massey's inequality bounds from below by a function of the Shannon entropy \cite{massey1994}: for $\Hent(X)\ge2$ the expected number of guesses is at least $2^{\Hent(X)-2}+1$.
+
+Two consequences follow. A hash conceals its input only to the extent that the input has high entropy under the adversary's model, and entropy under the adversary's model, not under the model of the person who chose the input, is what counts. A title of a technical paper is drawn from a small and structured space: its words come from a specialist vocabulary, its syntactic form is conventional, and its subject is constrained by what is known about the author's field. A candidate set can be generated and tested at negligible cost. A \emph{commitment} in the cryptographic sense is required to be hiding, which demands secret randomness incorporated into the input, so that guessing the message does not suffice to verify the guess. A public salt does not supply this property, because a targeted adversary can include a public salt in each trial. Only randomness that remains secret until the opening restores the multiplicative cost.
+
+A second consequence concerns what a hash can demonstrate, and here the adversarial model must be stated explicitly. A \emph{fingerprint} published to show that its author possesses an unpublished document has evidential value given by a likelihood ratio $\Lambda(e)=\Pr[e\mid\text{possession}]/\Pr[e\mid\text{non-possession}]$, and the value depends on which non-possession hypothesis is under consideration. Against a non-possessor who guesses, the probability of producing a matching digest is at most the guessing probability of the document under that person's evidence, $2^{-\Hmin(X\mid E)}$, so for a predictable document $\Lambda$ is close to one: possession and educated guessing are not distinguished by the digest. Against a non-possessor who copies, the situation differs. If a digest of the document under one hash function is already public, republishing it demonstrates nothing, whereas publishing a digest under a different function demonstrates that the publisher evaluated that function on the string. This raises $\Lambda$ against the copying hypothesis without changing the entropy of the string and without raising $\Lambda$ against the guessing hypothesis, since a guesser who has the right candidate can compute both digests. The second digest in the episode discussed in Chapter~11 was explained by its author in these terms: a digest under a different function could not have been copied, and a blinded scheme would have prevented anyone who already knew the title from matching it against the digests \cite{kobeissi2026}. The rationale is coherent, and it exposes a trade-off that no single construction can fully resolve. A hiding commitment, whose randomness remains secret until opening, prevents candidate guessing and also prevents third parties who know the document from verifying the digest. A deterministic fingerprint permits that verification and, for the same reason, permits anyone who can generate the right candidate to confirm it. Concealment against guessers and public verifiability by those who know are opposed requirements on the same public value. The title was reported to have been recovered by candidate guessing against the published digests \cite{atmoio2026}, and the objection raised in the same thread, that a digest of a low-entropy string is not a commitment \cite{kobeissi2026}, is correct and addresses a property that a fingerprint of this kind was not designed to have.
+
+
+\section{Concealment Relative to a Question}\label{sec:question}
+
+An adversary rarely needs to reconstruct the original object. The adversary wants to answer a particular question about it, and the security of an observation is more accurately described relative to that question. Let $Q:\X\to\mathcal Q$ be a function whose value $Q(X)$ is the quantity of interest, such as which of two mechanisms works, whether a particular individual appears in a data set, or whether a document is held by a given party.
+
+\begin{proposition}[Question-relative bounds]\label{prop:question}
+For any $Q$, $\Hent(Q(X)\mid Y,E)\le\Hent(X\mid Y,E)$ and $\Ment(Q(X);Y\mid E)\le\Ment(X;Y\mid E)$.
+\end{proposition}
+
+\begin{proof}
+Since $Q(X)$ is a function of $X$, $\Hent(Q(X)\mid Y,E)\le\Hent(X,Q(X)\mid Y,E)=\Hent(X\mid Y,E)$. For the second, $\Ment(Q(X);Y\mid E)\le\Ment(X,Q(X);Y\mid E)=\Ment(X;Y\mid E)+\Ment(Q(X);Y\mid X,E)$, and the last term vanishes because $Q(X)$ is determined by $X$.
+\end{proof}
+
+Both inequalities can be strict by large margins in either direction of interest. In the averaging example of Chapter~5 with $n=64$, the observation is the Hamming weight, and for $Q$ equal to the weight itself $\Hent(Q(X)\mid Y)=0$, while $\Hent(X\mid Y)=59.95$ bits: the observation leaves almost all of the original ambiguous and none of the question. Conversely, let $X=(A,B)$ with $A$ uniform on $63$ bits and $B$ a uniform bit, and let $Y=A$. Then $\Hent(X\mid Y)=1$ bit, which is small, and for $Q(X)=B$ all of it lies in the question, $\Hent(Q(X)\mid Y)=1$. Reconstruction ambiguity about the whole object is neither necessary nor sufficient for concealment of the quantity that matters.
+
+\begin{theorem}[Question-relative conservation]\label{thm:qconservation}
+If the authorized party can answer the question exactly, $\Hent(Q(X)\mid Y,E,S)=0$, then
+\[
+\Hent(Q(X)\mid Y,E)=\Ment(Q(X);S\mid Y,E)\le\Hent(S\mid Y,E)\le\Hent(S).
+\]
+\end{theorem}
+
+\begin{proof}
+The argument of Theorem~\ref{thm:conservation} applies with $Q(X)$ in place of $X$.
+\end{proof}
+
+The theorem sharpens the accounting. The secret must carry at least the ambiguity of the question that the authorized party is to resolve, and it need not carry the ambiguity of the whole message. A scheme designed to protect one question can economize on secret information, and it can do no better than the ambiguity of that question.
+
+The framework unifies several of the cases that are awkward for a purely reconstructive treatment. In the scope-disclosure problem of Chapter~13, the relevant quantity for an adversary is $\Hent(Q(R)\mid\sigma(R))$ for an operational question $Q$, and a scope statement may carry few bits about $R$ while answering $Q$ entirely. In the fingerprint problem, the question is the binary one of whether the publisher holds the document, and the likelihood ratio above is the appropriate measure of what the digest reveals. In retrospective anonymity the question is the identity of the subject, and evidence that leaves the original ambiguous may still determine it. In the preservation of observables, the preserved function is a question whose answer is released by design.
+
+The general form is a gain function. Given a finite set of actions $\mathcal A$ and a gain $g:\mathcal A\times\X\to[0,\infty)$ that records how useful action $a$ is to the adversary when the secret is $x$, the $g$-vulnerability is $V_g(X\mid Y)=\sum_y\max_a\sum_xP(x,y)\,g(a,x)$, the quantity studied in the literature on quantitative information flow \cite{smith2009,alvim2012}. The average guessing probability of Chapter~4 is the case in which actions are guesses of $x$ and the gain is an indicator of a correct guess, and the question-relative guessing probability is the case in which actions are guesses of $Q(x)$. Semantic security, introduced by Goldwasser and Micali \cite{goldwasser1984}, is a computational condition that quantifies over all efficiently computable functions of the plaintext. The question-relative formulation fixes the function and the evidence and measures information-theoretically what an observation reveals about it. The novelty of the formulation relative to those two literatures has not been established, and this section is best read as a reorganization of known notions in the vocabulary of the present monograph, whose use is to make concealment relative to a question, an observer, an evidence structure and an intended action explicit.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Entropy, Composition and the Limits of Concealment}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+This chapter collects the information-theoretic foundations on which the preceding results depend and states explicitly the limits that prevent elaborate constructions from degenerating into security through obscurity. Standard references are Shannon \cite{shannon1948,shannon1949}, Cover and Thomas \cite{cover2006}, and, for the cryptographic treatment, Katz and Lindell \cite{katz2020}.
+
+\section{Measures of uncertainty}
+
+For a discrete random variable $X$ with distribution $p$, the Shannon entropy is $\Hent(X)=-\sum_xp(x)\log p(x)$, the conditional entropy is $\Hent(X\mid Y)=\Hent(X,Y)-\Hent(Y)$, and the mutual information is $\Ment(X;Y)=\Hent(X)-\Hent(X\mid Y)$. The min-entropy is $\Hmin(X)=-\log\max_xp(x)$, and the average min-entropy $\Hmin(X\mid Y)$ was defined in Chapter~4. The Rényi family \cite{renyi1961} interpolates between them. Shannon entropy measures average uncertainty and is the correct quantity for questions about average compression or average ambiguity. Min-entropy measures the difficulty of a single best guess and is the correct quantity for questions about the success probability of an adversary who gets one attempt. The two can differ by a large factor, and the difference is not a technicality: a distribution that places probability one half on a single value and spreads the remainder uniformly over $2^{100}$ values has Shannon entropy above $50$ bits and min-entropy of one bit.
+
+\begin{lemma}[Leakage bounds the loss of min-entropy]\label{lem:leak}
+For any $X$ and any $Y$ taking at most $|\Y|$ values, $\Hmin(X\mid Y)\ge\Hmin(X)-\log|\Y|$.
+\end{lemma}
+
+\begin{proof}
+The average guessing probability is $\sum_y\max_x\Pr[X=x,Y=y]\le\sum_y\max_x\Pr[X=x]=|\Y|\,2^{-\Hmin(X)}$. Taking negative logarithms gives the claim \cite{dodis2008}.
+\end{proof}
+
+The lemma gives the sense in which a short observation cannot reveal much against a worst-case adversary: it can reduce the min-entropy by at most the number of bits in the observation.
+
+\section{Perfect secrecy}
+
+A scheme has perfect secrecy when $\Ment(M;C)=0$ for the message $M$ and ciphertext $C$ under the relevant distribution of messages \cite{shannon1949}. The one-time pad achieves it: for $C=M\oplus K$ with $K$ uniform and independent, each pair $(m,c)$ has exactly one key $k=m\oplus c$, so $\Pr[C=c\mid M=m]=2^{-n}$ for every $m$, and the ciphertext distribution does not depend on the message. Corollary~\ref{cor:shannon} shows that no scheme with exact decryption can do better in key length. The implication for novel constructions is that any scheme claiming perfect secrecy with a key shorter than the message is wrong, and any scheme claiming a weaker guarantee must say what it is and relative to which adversary.
+
+\section{Deterministic expansion does not create entropy}
+
+A natural hope is that a short secret can be expanded into a long one by a sufficiently intricate deterministic procedure. In the information-theoretic setting the hope is vacuous.
+
+\begin{proposition}[Deterministic expansion]\label{prop:expand}
+For any deterministic function $G$ applied to a secret $K$, $\Hent(G(K))\le\Hent(K)$ and $\Hmin(G(K))\le\Hmin(K)$.
+\end{proposition}
+
+\begin{proof}
+The first inequality is the data-processing inequality for the chain $K\to G(K)$. For the second, the most probable value of $G(K)$ has probability at least that of the image of the most probable value of $K$, so $\max_y\Pr[G(K)=y]\ge\max_k\Pr[K=k]$.
+\end{proof}
+
+The proposition implies that a long keystream generated from a short seed has at most the entropy of the seed. A stream cipher with a seed shorter than the message cannot be perfectly secret by Corollary~\ref{cor:shannon}. Its security is of a different kind: computational indistinguishability from a uniform string for bounded adversaries, in the framework introduced by Yao and by Blum and Micali \cite{yao1982,blum1984}. That framework rests on an assumption that certain functions are hard to invert, and it is the assumption, not the intricacy of the expansion, that supports the conclusion. The monograph distinguishes throughout between information-theoretic concealment, which is unconditional and bounded by the key entropy, and computational concealment, which exceeds the key entropy only by virtue of an unproven hardness assumption and a bound on the adversary.
+
+\section{Composition}
+
+Individually innocuous disclosures can be collectively revealing, and the entropy calculus identifies why. By the chain rule, $\Ment(S;A,B)=\Ment(S;A)+\Ment(S;B\mid A)$, and the second term is not controlled by the unconditional leakage $\Ment(S;B)$ of $B$.
+
+\begin{example}[Shares]
+Let $S$ be a uniform bit, $A$ a uniform bit independent of $S$, and $B=S\oplus A$. Then $\Ment(S;A)=0$ and $\Ment(S;B)=0$, yet $\Ment(S;A,B)=1$, since $S=A\oplus B$. Each disclosure considered alone is perfectly innocuous. The pair reveals everything.
+\end{example}
+
+The example is the elementary form of secret sharing and also the elementary form of a pervasive hazard: a security analysis conducted disclosure by disclosure may declare each safe while missing that the collection is not. Pad reuse, correlated side channels, repeated queries to a database and the accumulation of public records all have this structure, and they are all instances of Lemma~\ref{lem:mono} applied to a growing evidence set.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Quantum Algorithms and Physical Admissibility}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+The distinction between an abstract quantum algorithm and an operational cryptanalytic capability is the distinction between the first and last rungs of the ladder of Chapter~1. Shor's algorithm \cite{shor1997} established that integer factorization and discrete logarithms are in polynomial time on a quantum computer, and a quarter of a century of subsequent work has been devoted to the question of what resources an actual execution would require. The work of Gidney and Ekerå \cite{gidney2021} is representative: it states a concrete estimate, about twenty million noisy qubits running for about eight hours, for factoring a 2048-bit integer under stated assumptions about error rates and architecture. A claim of that form can be checked, criticized and revised, because it specifies quantities. It is a model of what an operational claim looks like. An asymptotic claim does not specify them.
+
+\section{From asymptotics to resources}
+
+An algorithm is called quasi-polynomial in a size parameter $N$ when its cost is $2^{(\log N)^{O(1)}}$, a class that contains the polynomial bounds, is properly larger than them when the exponent of the logarithm exceeds one, and grows more slowly than any bound of the form $2^{N^{\epsilon}}$ with $\epsilon>0$. Such a statement is asymptotic: it concerns the behaviour of the cost function as $N$ grows without bound, with unspecified constants. Let $f_{\mathrm{new}}$ and $f_{\mathrm{old}}$ be cost functions, with all constants made explicit. The crossover size is $N^*=\min\{N:f_{\mathrm{new}}(N)<f_{\mathrm{old}}(N)\}$. An asymptotic improvement establishes that $N^*$ is finite. It says nothing about whether $N^*$ lies below the parameters of any deployed system, and by inflating the constant in $f_{\mathrm{new}}$ the crossover can be moved arbitrarily far to the right. Algorithms for which $N^*$ exceeds any physically realizable input are the galactic algorithms of the literature \cite{lipton2013}. They are not worthless: they may demonstrate that a problem is easier than was believed, supply techniques, and later be improved to practical form. They are not instruments.
+
+A second structural point concerns which parameter the asymptotic statement is about. Reports of the lattice papers discussed below state that the speedup applies as the degree of each structured component grows, while the deployed standards reach higher security levels by increasing the number of components and holding that degree fixed at 256 \cite{allatra2026}. If accurate, this means that the statement concerns a parameter regime that deployed schemes deliberately avoid, and the asymptotic result does not bind at the fixed degree. This is a typical case of the general phenomenon: an asymptotic theorem is a statement about a limit in a chosen parameter, and its relevance to a system depends on whether the system is a point on the limiting path.
+
+\section{A first case: reduced-round and candidate-scheme attacks}
+
+In July 2026 Anthropic reported two attacks developed with an unreleased model: one against HAWK, a lattice-based signature candidate in NIST's additional-signatures process, and one against a reduced-round variant of AES. The AES target had seven rounds, whereas the full cipher has ten; reduced-round targets are a standard testbed for new techniques and do not threaten the full cipher \cite{livescience2026}. For HAWK, one report states that the expected key-recovery work factor for the smallest parameter set fell from $2^{64}$ to $2^{38}$, and that gate-count estimates fell from $2^{150}$ to $2^{108}$ and from $2^{288}$ to $2^{182}$ for the two larger sets, while noting that the attack remains exponential and does not extend to other candidates or to lattice cryptography generally \cite{anthropic2026,hackernews2026}. The disclosure was reported to have followed notification of the scheme's designers and coordination with NIST \cite{cyberscoop2026}. The episode illustrates the third rung: a concrete, quantitative reduction in the cost of attacking a specific candidate, reported with figures. It also illustrates how a bounded technical finding is received by audiences that lack the ladder, a topic taken up in Chapter~13.
+
+\section{The lattice papers of 30 November 2026}
+
+The case that motivates this chapter is more recent. On 30 November 2026 Anthropic released four theoretical papers on lattice cryptography together with a Lean~4 formalization in its public formal-mathematics repository. The headline result, as reported, is a quantum algorithm for search Module-LWE, the problem that underlies the NIST standards ML-KEM and ML-DSA, valid in a parameter regime described in the title of the first paper, which refers to integral lattices and to module lattices of small rank over power-of-two cyclotomic rings \cite{allatra2026,cellcog2026,wccftech2026}. Module-LWE descends from the learning-with-errors problem of Regev \cite{regev2009} through the module formulation of Langlois and Stehl\'e \cite{langlois2015}.
+
+The account that follows rests on public secondary reports, on the repository's own description as relayed by those reports, and on commentary of uneven reliability. The mathematical content of the papers has not been verified in the preparation of this chapter, and nothing below should be read as an assessment of the correctness of the proofs. The purpose is to locate the reported claims on the ladder.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}p{2.6cm}p{6.3cm}p{4.4cm}@{}}
+\toprule
+Time (UTC unless noted) & Event as reported & Basis \\
+\midrule
+25 Nov & A blog post by a prominent theoretical computer scientist expresses unusual excitement about unpublished results at AI developers. & Commentary video only; not independently confirmed \\
+27 Nov & A website bearing only a short notice of a forthcoming statement is published by a group reported to number 21 cryptographers. & Commentary video only; not independently confirmed \\
+29 Nov & An Anthropic employee is reported to circulate the website without explanation. Prediction markets are reported to take up the story. & Commentary video only; not independently confirmed \\
+30 Nov, 01:45 & A hash of a paper title is posted by an individual who says he was briefed. & One secondary source \cite{cellcog2026} \\
+30 Nov, 10:57 & Nadim Kobeissi states that he has obtained the forthcoming result and that it does not concern RSA. & Two secondary sources \cite{cellcog2026,wccftech2026} \\
+30 Nov, 11:33 & Kobeissi posts a second digest of the title, computed with a different hash function. & Secondary source \cite{cellcog2026}; the author's own comment \cite{kobeissi2026} \\
+30 Nov, afternoon & A title circulates that hashes to both published digests. & Two secondary sources \cite{cellcog2026,biggo2026} \\
+30 Nov, 20:54 & A Lean formalization is added to the repository. & One secondary source \cite{cellcog2026} \\
+30 Nov, 23:01 & Anthropic announces four papers; the announcement states that the method is dramatically slower than existing methods at real-world key sizes and that the results have no practical consequences for current security systems. & One secondary source \cite{cellcog2026} \\
+30 Nov & An independent review group of cryptographers publishes an assessment the same day. & One secondary source \cite{allatra2026} \\
+\bottomrule
+\end{tabular}
+\caption{Reported chronology of the episode. The earlier entries come from a satirical commentary video and a transcript of it \cite{atmoio2026}, which the research notes treat as leads and not as established findings.}
+\label{tab:chron}
+\end{table}
+
+The interval between the first digest and the second is about ten hours in one secondary source and almost a day in the comment of the author of the second digest \cite{kobeissi2026}, a discrepancy that does not affect the analysis. The independent review group, reported to have seen the work before publication, found no improvement in classical attacks on mainstream lattice systems or in quantum attacks on unstructured lattices, described the computation required against the two standards as far beyond the best known attacks, themselves far beyond practical reach, and recommended continuing the transition to post-quantum cryptography at the highest security level an application can support, with combinations of schemes based on different mathematics. The group also anticipated that the attack would improve \cite{allatra2026}. The repository was reported to contain 132 main statements and 190 further statements formalized in Lean, with the stated assumption that no conjecture and no published theorem is used, and with the formalization written by AI models \cite{allatra2026}.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}p{0.6cm}p{4.6cm}p{7.8cm}@{}}
+\toprule
+ & Claim & Status as reported \\
+\midrule
+1 & A valid quantum algorithm exists & Formalized in Lean according to the repository; correctness not independently verified here \\
+2 & Asymptotic improvement under stated conditions & Reported for the regime named in the title, with the deployed degree held fixed outside it \\
+3 & Concrete advantage at cryptographic parameters & Reported as not present: far costlier than known attacks at the standards' parameters \\
+4 & Hardware able to execute the algorithm & Not reported to exist; the algorithm is quantum \\
+5 & Practical attack on a deployed system & Reported as not the case \\
+6 & General compromise of contemporary encryption & Reported as not the case; the RSA speculation was not borne out \\
+\bottomrule
+\end{tabular}
+\caption{The ladder of claims applied to the reported lattice papers. The status entries are those of the secondary reports.}
+\label{tab:ladder}
+\end{table}
+
+On this account the work is substantial at the first and second rungs and, by its authors' own statement, absent at the third and above. That is a respectable mathematical position. A theoretically novel algorithm may introduce techniques, establish new relationships between problems, or be improved in later work. The point of the ladder is not to diminish the result but to prevent the inference from rung one to rung six, which is the inference that the preceding speculation invited.
+
+\section{The speculative phase}
+
+The period before publication offers a controlled illustration of Lemma~\ref{lem:mono} run in reverse. Before any evidence about the content of the result was available, the set of results compatible with the observations, namely a forthcoming statement, a hash, and excited remarks by well-informed people, was enormous, and it included the most alarming possibilities. Each new piece of evidence reduced it. The remark that the result did not concern RSA removed the largest. The title removed more. The publication removed the rest. During the interval the reconstruction class was wide, and the width was not information about the result. It was a measure of the absence of information, and it was filled by inference of the kind that Proposition~\ref{prop:dpi} says cannot add information. Inference over a wide class selects a candidate by priors, and public priors about artificial intelligence and cryptography favour dramatic candidates.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Formal Verification and Its Epistemological Limits}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+Machine-checked proofs and content-addressed repositories are among the most reliable instruments in the working mathematician's and engineer's toolkit, and nothing in this chapter is an argument against them. The argument concerns what they certify, and it is prompted by the increasing use of verification artifacts, in particular Lean proofs and Git commit hashes, as signals of scientific authority in announcements of results. The concern is that practices with long and honourable histories are being used as rhetorical proxies for properties they do not establish.
+
+\section{Precedent}
+
+Formal verification of substantial artifacts is decades old. Gonthier's formal proof of the four-colour theorem \cite{gonthier2008}, the verification of the CompCert compiler \cite{leroy2009}, and the verification of the seL4 microkernel \cite{klein2009} are widely known examples, and the Lean~4 system itself is described in the literature \cite{lean2021}. Version control with content addressing, automated theorem proving and reproducible computational research have likewise substantial histories. Presenting any of these as novel in itself would be inaccurate, and the claim that a recent result is trustworthy because it was formalized is a claim about the formalization and not about the novelty of the practice.
+
+\section{What each instrument establishes}
+
+A Git object identifier is a cryptographic digest of the content of an object, and a commit identifier commits, through the hash structure, to the entire history that precedes it. This establishes artifact integrity: given an identifier, one can check that a repository state is the state to which the identifier refers. It does not establish chronology, since the dates recorded in a commit are metadata supplied by the committer and not attested by the hash. It does not establish originality, since an identical state could have been produced independently or copied. It does not establish correctness or significance, which are properties of the content and not of its address. An identifier published at a known time can serve as a timestamped commitment to content, with the force of a commitment analysed in Chapter~9, which is to say with force proportional to the entropy of what it commits to and to the integrity of the channel through which the time is attested.
+
+A Lean kernel check establishes formal correctness: the declared theorem is derivable from the declared definitions and axioms in the logic of the system. The trusted base is the kernel together with whatever axioms the development imports, and a listing of the axioms on which a theorem depends is the way to determine whether a result relies on anything beyond the standard foundations. A statement that a body of theorems assumes no conjecture and no published theorem, such as the one reported for the repository discussed in Chapter~11 \cite{allatra2026}, is a claim of this kind, and it is the kind of claim that mechanical checking can support strongly. Reproducibility of the build, reported in the same source as a little over an hour, supports the claim that the checked artifact is the artifact distributed. None of this alters the provenance question in a way that matters for correctness. Whether a proof was written by a person or by a model is irrelevant to whether the kernel accepts it, which is the strength of the method, and is relevant to the adequacy audit of the statements, which is a human or institutional task.
+
+What none of these instruments establishes is representational adequacy. Proposition~\ref{prop:transfer} shows that the transfer of a derivation from the formal to the informal depends on premise-safety and conclusion-safety of the formalization, and the proof checker is silent on both. In the cryptographic setting, a theorem about a formalized problem is a theorem about the definition of that problem in the proof assistant. Whether the formal Module-LWE problem coincides with the problem on which the standards are based, whether the formal cost measure counts the quantities that determine physical execution, whether the model of quantum computation includes the overhead of error correction, and whether the formal adversary has the capabilities of a real one are questions about the formalization, and each can fail while every theorem is true.
+
+\section{Performative rigor}
+
+The five-way distinction introduced in Chapter~2 can now be applied. Artifact integrity is supported by hashes. Formal correctness is supported by kernel checks. Representational adequacy is supported by review of definitions by those who understand both the formalism and the application, which is slow and unglamorous. Empirical validity is supported by measurement and, for cryptanalytic claims, by implementation at the scale at which the claim applies. Scientific significance is supported by the judgement of a community over time. A presentation that displays the first two with prominence invites the inference that the last three have been secured. This is what is meant by performative rigor: the display of reliable instruments in a manner that suggests the satisfaction of conditions to which they do not speak.
+
+The corrective is modest and procedural. An announcement that cites a verification artifact should say what the artifact certifies and what it does not, should identify the formal definitions on which the claim depends so that adequacy can be assessed, and should present resource claims in a form that allows them to be checked. The practice recorded in a recent Cloud Security Alliance note offers an example of the last: in a different disclosure, a developer withheld the quantum circuits that would constitute an operational advantage and published a zero-knowledge proof allowing third parties to verify the resource claims \cite{csa2026}. The example shows that verification and non-disclosure of mechanism are compatible, and it will be used in the next chapter.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Responsible Disclosure and Manufactured Uncertainty}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+Disclosure of security-relevant findings is governed by a settled practice in which the developers of an affected system are notified, a period is allowed for remediation, and details are published after the period lapses or the fix is available. The practice rests on a distinction between information that enables exploitation and information that does not, and it justifies withholding the former. The chapter examines a question the practice leaves open: whether the justification for withholding technical detail extends to withholding the information needed to interpret the significance of a finding.
+
+\section{Two kinds of withholding}
+
+Let $R$ denote the result, understood as a full technical description, and let $\sigma(R)\in\{1,\ldots,6\}$ denote its position on the ladder of Chapter~1, namely the highest rung for which evidence exists. A public statement may reveal $R$, reveal $\sigma(R)$ and nothing else, or reveal nothing. The first is full disclosure. The last is complete withholding. The middle option is what will be called a scope statement.
+
+\begin{proposition}[A scope statement is cheap]\label{prop:scope}
+Releasing $\sigma(R)$ reduces the min-entropy of $R$, as measured by an adversary seeking the technical content of the result, by at most $\log 6\approx2.6$ bits.
+\end{proposition}
+
+\begin{proof}
+This is Lemma~\ref{lem:leak} with an observation space of size six.
+\end{proof}
+
+The proposition bounds a quantity, and its interpretation requires care. The bound concerns the average min-entropy of the full technical result and shows that the ladder position carries at most $2.6$ bits about it. It does not show that releasing the position is harmless. Information quantity and causal relevance are different things: an adversary who already holds two candidate attack mechanisms and does not know which one works would learn the whole operationally relevant fact from a single bit. A disclosure can convey very little about the complete result while answering exactly the question on which an action depends, which is the situation analysed in Section~\ref{sec:question}. The correct conclusion is therefore the weaker one, that the decision to disclose scope and the decision to disclose mechanism are separable, and that a rationale for withholding the second does not by itself supply a rationale for withholding the first. Whether a given scope statement is harmless depends on the adversary's question. In the case under discussion the statement would identify a forthcoming result as theoretical quantum cryptanalysis of a specified class of problems, which an informed audience can use to discount alarming readings, and which answers no operational question about deployed systems because the result is reported to have none. The same principle was put in the public discussion by Kobeissi, who wrote that consulting experts privately is sensible but that allowing public alarm to grow around a result one knows does not threaten deployed systems is a failure of responsibility \cite{kobeissi2026}.
+
+This yields the principle that organizes the chapter. An obligation to conceal sensitive technical information does not extinguish the obligation to correct foreseeable misconceptions about its significance. The principle is a claim about duties of communication and is independent of the correctness of the underlying mathematics.
+
+\section{Four explanations of a silence}
+
+When a gap between technical content and public interpretation persists, four explanations should be distinguished, because they have different implications and different evidential requirements. The first is deliberate deception, in which the speaker knows the public interpretation to be false and acts to sustain it. The second is negligent communication, in which the speaker fails to anticipate or correct a foreseeable misreading through inattention. The third is a legitimate disclosure restriction, in which obligations to partners, regulators or affected parties genuinely constrain what may be said and when. The fourth is commercially advantageous ambiguity, in which the speaker benefits from a misreading and refrains from correcting it without having asserted anything false. The last deserves a name, and the term \emph{promotional ambiguity} will be used for silence in the presence of circulating speculation that is favourable to the silent party.
+
+The categories are not mutually exclusive and the evidence that would separate them is of different kinds. Deception requires evidence of knowledge and intent. Negligence requires evidence that the misreading was foreseeable and that correction was feasible at low cost, a requirement that Proposition~\ref{prop:scope} helps to satisfy. A legitimate restriction requires evidence of the obligation and of its scope. Commercial advantage requires evidence of a benefit and of a causal path from the ambiguity to the benefit. A benefit that merely coincides in time with the ambiguity establishes none of these.
+
+\section{The episode as an instance}
+
+The commentary analysed in Chapter~11 alleges that the episode coincided with the company's recent public offering and with a substantial rise in its valuation, and attributes to a Google cryptography researcher an observation that AI developers benefit from public speculation about capabilities they have not shown \cite{atmoio2026}. It also states that the paper had been in the developer's possession for at least two weeks, and that a policy interval for publishing security findings would shorten from ninety days to thirty from the following January. These are claims by a satirical commentator, and the research notes rightly classify them as leads. The figures for share prices, the offering date and valuation, the original statement of the researcher and its context, and the disclosure-policy change have not been independently documented in the preparation of this monograph, and none is relied upon. What can be said without them is structural. The reported chronology shows a period in which speculation about the capabilities of a model circulated, in which a clarifying statement of scope was not issued, and in which the scope was eventually established by third parties, one of whom attributed to the result a limit that the developer's own announcement later confirmed. Whether the silence is best explained by deception, negligence, a legitimate restriction or commercial ambiguity cannot be settled from the structure of the episode, and the framework of this chapter is designed to prevent the assumption of one explanation where the evidence supports several.
+
+A related phenomenon is the commercialization of caution. When a finding is reported as too dangerous to publish, the reported danger can function as evidence of the power of the system that produced it, and the precaution acquires a promotional value that is independent of whether the danger is real. This is not an accusation of insincerity, since precautions may be sincerely adopted and also valuable commercially. It is an observation that the audience's inference from the precaution to the capability should be discounted by the possibility that the precaution would have been announced in either case.
+
+A further structural feature is that the episode contained a reward environment of the kind studied under the heading of reward hacking \cite{skalse2022}. The commentary reports that prediction markets and the developer's equity valuation moved during the period of speculation, a report that has not been confirmed here. Whatever the facts, the structure is instructive. A participant in such a market is paid for anticipating the beliefs of other participants about a capability, which is a different quantity from the capability, and the two can diverge without limit, since the reward attaches to the proxy. In the vocabulary of Chapter~9, a price is an observation whose relation to the question of what the algorithm can do is mediated by other participants' readings of it, and a participant who optimizes the price has no incentive to resolve that question and may benefit from its remaining open. This is Goodhart's observation that a measure adopted as a target ceases to measure \cite{goodhart1984}, and it makes no claim about the intentions of any participant. It also explains why the corrective measure proposed in this chapter, a scope statement, is unlikely to arise from the incentives of the market itself: it lowers the value of the speculation that the market pays for.
+
+The commentary itself ends with an advertisement for a content-production product, which the research notes regard as relevant: the medium in which the episode was discussed is subject to the same incentive to sensationalize that the episode illustrates. No special status is claimed for any participant.
+
+\section{Open results and open capabilities}
+
+A distinct and in some respects more interesting concern was raised in the public discussion by Kobeissi \cite{kobeissi2026}, and it concerns the dependence of mathematical discovery on proprietary instruments. Publishing a result produced by a proprietary system does not make the process that produced it available. A researcher can inspect a proof and remain unable to reproduce, modify, preserve or independently operate the system that found it. The distinction between open results and open capabilities is therefore proposed as a necessary one. An open result can be checked. An open capability can be exercised by others, and it requires several things that are logically separate from the result: model weights that can be obtained and retained, computational infrastructure that can be accessed at tolerable cost, environments that can be reproduced, and research artifacts that are durable and not contingent on the continued goodwill of a vendor.
+
+The concern connects with two lines of earlier work by the present author, one on the individualization of burdens and the loss of cooperative provision \cite{flyxion2026priv} and one on learning systems that persist and are correctable by their users \cite{flyxion2026pls}. The relevant issue is not only ownership of information but ownership of the conditions under which intellectual activity can continue, and scientific independence appears to require that the four items above be treated as separate requirements.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{An Experimental Programme for Cryptographic Research}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+The theory of the preceding chapters is accompanied by a computational programme in which the proposed transformation families are implemented, their reconstruction classes are enumerated for small parameters, and their security-relevant quantities are measured. Python implementations, reproducible experiments and, where feasible, formal proofs serve as research instruments. They do not substitute for substantive results, and a measurement on a small instance is a measurement on that instance. The chapter reports the experiments that have been carried out and describes those that remain.
+
+\section{Design principles}
+
+Each experiment is specified by a message distribution, a transformation family, an evidence model for the adversary, and a quantity to be measured. Exact computation is preferred to sampling wherever the instance is small enough, since exact values can be compared with closed-form predictions and discrepancies cannot be attributed to sampling error. The measured quantities are the combinatorial ambiguity, the conditional entropy, the average min-entropy, the leakage of each preserved observable, the sensitivity of the ambiguity to additional evidence, the behaviour under composition, and the computational overhead relative to established baselines. The code in the appendix is deliberately written with basic language functions and no external dependencies, so that results are reproducible on any system with a standard interpreter. The one exception is the final program, which uses a single external library for the two reference constructions.
+
+\section{Experiments carried out}
+
+\paragraph{Ambiguity under averaging.} Table~\ref{tab:avg} reports, for uniform binary inputs of length $n$, the log of the largest reconstruction class, the exact conditional entropy $\Hent(X\mid Y)$, the asymptotic expression of Proposition~\ref{prop:binavg}, and the entropy $\Hent(Y)$ of the observation. The asymptotic formula agrees with the exact value to within about a thousandth of a bit for $n\ge12$. The observation retains between two and four and a half bits as $n$ ranges from 4 to 128, and the remainder is irrecoverably destroyed. The combinatorial ambiguity of the most populous class exceeds the conditional entropy by about $0.72$ bit at the larger sizes, a gap that reflects the difference between the size of the largest class and the average over classes.
+
+\begin{table}[t]
+\centering
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+$n$ & $\log\binom{n}{n/2}$ & $\Hent(X\mid Y)$ exact & Asymptotic & $\Hent(Y)$ \\
+\midrule
+4 & 2.585 & 1.969 & 1.953 & 2.031 \\
+8 & 6.129 & 5.456 & 5.453 & 2.544 \\
+12 & 9.852 & 9.161 & 9.160 & 2.839 \\
+16 & 13.652 & 12.953 & 12.953 & 3.047 \\
+20 & 17.495 & 16.792 & 16.792 & 3.208 \\
+24 & 21.367 & 20.661 & 20.660 & 3.339 \\
+32 & 29.163 & 28.453 & 28.453 & 3.547 \\
+64 & 60.669 & 59.953 & 59.953 & 4.047 \\
+128 & 124.171 & 123.453 & 123.453 & 4.547 \\
+\bottomrule
+\end{tabular}
+\caption{Exact ambiguity, in bits, of the Hamming-weight observation of a uniform $n$-bit string.}
+\label{tab:avg}
+\end{table}
+
+\paragraph{Refinement by partial evidence.} Table~\ref{tab:refine} gives the exact conditional entropy of Proposition~\ref{prop:refine} for $n=64$ as the adversary learns $k$ of the coordinates. The entropy falls by about 7.9 bits over the first eight coordinates, close to one bit per coordinate. The decline flattens near the end rather than steepening: the last eight coordinates carry about 5.5 bits, and as the number of unknown coordinates falls from four to one the remaining entropy is 1.969, 1.189, 0.500 and 0 bits. The experiment illustrates Lemma~\ref{lem:mono} quantitatively, and shows that the retained ambiguity is roughly proportional to what the adversary does not know.
+
+\paragraph{Independent verification.} The tables evaluate closed-form expressions, which is numerical evaluation and not experiment, so three checks that do not use the closed forms were run. The conditional entropy of the Hamming-weight observation was recomputed by grouping all $2^n$ strings into fibres for every $n$ from 1 to 18, and the conditional entropy under partial evidence was recomputed in the same way for $n=12$ and every $k$ from 0 to 12. The largest absolute difference from the closed forms is $1.8\times10^{-15}$ bits, which is floating-point rounding. The mutual information of Proposition~\ref{prop:reuse} was computed from the exact joint distribution of two messages and a pad, and equals $n$ bits exactly for $n=1,2,3,4$.
+
+\begin{table}[t]
+\centering
+\begin{tabular}{@{}rrr@{}}
+\toprule
+Coordinates revealed $k$ & $\Hent(X\mid Y,E)$ & Fraction of $\Hent(X)$ remaining \\
+\midrule
+0 & 59.953 & 0.9368 \\
+8 & 52.049 & 0.8133 \\
+16 & 44.160 & 0.6900 \\
+32 & 28.453 & 0.4446 \\
+48 & 12.953 & 0.2024 \\
+56 & 5.456 & 0.0852 \\
+60 & 1.969 & 0.0308 \\
+63 & 0.000 & 0.0000 \\
+64 & 0.000 & 0.0000 \\
+\bottomrule
+\end{tabular}
+\caption{Exact conditional entropy, in bits, of a 64-bit string given its Hamming weight and $k$ of its coordinates.}
+\label{tab:refine}
+\end{table}
+
+\paragraph{Pad reuse, hash commitments and offsets.} Proposition~\ref{prop:reuse} predicts that reuse of a pad on two uniform $n$-bit messages leaks exactly $n$ bits and leaves $n$ bits. The exhaustive calculation above confirms the leakage for $n\le4$, and for larger $n$ the statement is that of the proposition and not a measurement. Table~\ref{tab:other} gives the costs of guessing for hash commitments and the entropy of offsets into a public text, which are arithmetic consequences of the definitions and not experiments. For a commitment to one of $N$ equally likely candidates, an unsalted hash is defeated in at most $N$ evaluations. If $b$ bits of secret randomness are incorporated, the cost is at most $N\,2^b$, whose logarithm is shown for $b=64$. For an offset into a text of $L$ characters the secret entropy is at most $\log L$, which for $L=1.2\times10^6$ is $20.19$ bits.
+
+\begin{table}[t]
+\centering
+\begin{tabular}{@{}rrr@{}}
+\toprule
+$N$ candidates & Unsalted trials & $\log$ trials with 64 secret bits \\
+\midrule
+$10^3$ & $10^3$ & 73.97 \\
+$10^6$ & $10^6$ & 83.93 \\
+$10^9$ & $10^9$ & 93.90 \\
+\midrule
+$L$ characters & \multicolumn{2}{r}{Offset entropy $\log L$ in bits} \\
+\midrule
+$10^5$ & \multicolumn{2}{r}{16.61} \\
+$1.2\times10^6$ & \multicolumn{2}{r}{20.19} \\
+$10^8$ & \multicolumn{2}{r}{26.58} \\
+\bottomrule
+\end{tabular}
+\caption{Guessing costs for hash commitments and the entropy of offsets into public texts.}
+\label{tab:other}
+\end{table}
+
+\paragraph{Composition.} Two predictions were tested by exhaustive enumeration. The first is the share example of Chapter~10: for a secret $S$ of $n$ bits, a uniform $A$ and $B=S\oplus A$, each of $A$ and $B$ should leak nothing about $S$ and the pair should leak everything. For $n=1,2,3,4$ the exact values are $\Ment(S;A)=\Ment(S;B)=0$ and $\Ment(S;A,B)=n$. The second concerns a release that is not constructed to be a sharing. A uniform $12$-bit string is observed through the sums of its nine overlapping windows of width four. Table~\ref{tab:windows} reports the exact results. Each window sum leaks $2.031$ bits, and after $j$ windows the sum of the individual leakages exceeds the joint leakage, because the windows overlap and their information is partly redundant. After all nine windows $0.169$ bits of the original remain. The two cases together show that adding up the leakage of each disclosure can err in both directions: it understates the joint leakage for shares, by $n$ bits, and overstates it for overlapping observations, by $6.4$ bits after nine windows. The joint quantity is the one that matters.
+
+\begin{table}[t]
+\centering
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+Windows $j$ & Sum of individual leakages & Joint leakage & $\Hent(X\mid Y_1,\ldots,Y_j)$ \\
+\midrule
+0 & 0.000 & 0.000 & 12.000 \\
+1 & 2.031 & 2.031 & 9.969 \\
+2 & 4.061 & 3.421 & 8.579 \\
+3 & 6.092 & 4.788 & 7.212 \\
+4 & 8.123 & 6.121 & 5.879 \\
+5 & 10.153 & 7.392 & 4.608 \\
+6 & 12.184 & 8.528 & 3.472 \\
+7 & 14.214 & 9.649 & 2.351 \\
+8 & 16.245 & 10.751 & 1.249 \\
+9 & 18.276 & 11.831 & 0.169 \\
+\bottomrule
+\end{tabular}
+\caption{Exact leakage, in bits, of overlapping window sums of width four from a uniform $12$-bit string.}
+\label{tab:windows}
+\end{table}
+
+\paragraph{Preserved observables.} Proposition~\ref{prop:preserved} predicts that a release determining a function $f(X)$ leaks at least $\Hent(f(X))$ bits. The release studied was synthetic resampling: given $X$ uniform on $\{0,1,2,3\}^5$, which has $10$ bits of entropy, the release $Y$ is drawn uniformly from the set of vectors with the same value of $f$. Because $Y$ then depends on $X$ only through $f(X)$ and determines $f(X)$, the leakage should equal $\Hent(f(X))$ exactly. Table~\ref{tab:preserved} confirms this to four decimals for three observables, so the bound is met with equality by the most economical release that preserves the observable. Preserving the sum alone removes $3.37$ of the $10$ bits, preserving the sum together with the sum of squares, which fixes the mean and variance for known length, removes $5.26$, and preserving the sorted multiset of values removes $5.35$. A release that discloses in addition the first coordinate leaks more, as it must. The cost of preserving familiar summary statistics is therefore not small: here the pair of mean and variance consumes more than half of the ambiguity budget.
+
+\begin{table}[t]
+\centering
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Preserved observable & $\Hent(f(X))$ & $\Ment(X;Y)$ & $\Hent(X\mid Y)$ & $\Ment(X;Y)$ with $X_1$ added \\
+\midrule
+Sum & 3.3655 & 3.3655 & 6.6345 & 5.2014 \\
+Sum and sum of squares & 5.2631 & 5.2631 & 4.7369 & 6.7839 \\
+Sorted multiset & 5.3522 & 5.3522 & 4.6478 & 6.8151 \\
+\bottomrule
+\end{tabular}
+\caption{Leakage, in bits, of fibre resampling for $X$ uniform on $\{0,1,2,3\}^5$. The third column equals the second subtracted from $10$.}
+\label{tab:preserved}
+\end{table}
+
+\paragraph{Substrate-derived families.} Theorem~\ref{thm:substrate} predicts that a public text cannot add secret entropy. The family studied reads a keystream of three letters from a public random text, starting at a secret offset and advancing by a secret step, and adds it to a uniformly random three-letter message modulo $26$. The joint distribution of message and observation was enumerated exhaustively and $\Hent(X\mid Y,P)$ computed from it. Table~\ref{tab:substrate} gives the results. With the key space held at $64$ values, the ambiguity is between $5.94$ and $6.00$ bits whether the text has $16$ characters or $4096$, and the small deficits correspond to collisions among the keystreams. When the key is an offset into the whole text, the ambiguity follows $\log L$ closely, which shows that what grows is the key space and not the substrate. When the text is repetitive, with the same period repeated to length $64$, the ambiguity falls to $2$, $3$ and $4$ bits for periods $4$, $8$ and $16$, equal to the logarithm of the number of distinct keystreams. The substrate can only reduce the effective key space, and a longer text provides no protection against a key space that is small.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Setting & Text length $L$ & Distinct keystreams & $\Hent(X\mid Y,P)$ & $\log$ of key space \\
+\midrule
+Fixed 64 keys & 16 & 63 & 5.969 & 6.000 \\
+ & 32 & 62 & 5.938 & 6.000 \\
+ & 64 & 64 & 6.000 & 6.000 \\
+ & 256 & 63 & 5.969 & 6.000 \\
+ & 1024 & 64 & 6.000 & 6.000 \\
+ & 4096 & 64 & 6.000 & 6.000 \\
+\midrule
+Offset into text & 16 & -- & 4.000 & 4.000 \\
+ & 32 & -- & 5.000 & 5.000 \\
+ & 64 & -- & 6.000 & 6.000 \\
+ & 128 & -- & 6.984 & 7.000 \\
+ & 256 & -- & 7.992 & 8.000 \\
+\midrule
+Repeated text, $L=64$ & period 4 & 4 & 2.000 & 6.000 \\
+ & period 8 & 8 & 3.000 & 6.000 \\
+ & period 16 & 16 & 4.000 & 6.000 \\
+\bottomrule
+\end{tabular}
+\caption{Exact ambiguity, in bits, of a keystream cipher whose keystream is read from a public random text, with three-letter messages.}
+\label{tab:substrate}
+\end{table}
+
+\paragraph{Known-plaintext resistance.} The theorem with background evidence, Theorem~\ref{thm:conservation}, predicts for a scheme whose secret is reused that $\Hent(X_{\mathrm{new}}\mid Y_{\mathrm{new}},E)\le\Hent(K\mid Y_{\mathrm{new}},E)$, where $E$ is the adversary's record of earlier messages and their observations. In the families studied here every transformation is a bijection of the message space, so the new observation is independent of the key and the right-hand side equals $\Hent(K\mid E)$. The experiment computes both sides exactly. Messages are uniform, the key is uniform, and the adversary holds $t$ earlier pairs made with the same key; the quantities are averaged over all keys and all histories. Five families were studied: a secret permutation of the blocks of a message, with binary blocks ($4$ and $5$ of them) and ternary blocks ($4$ of them); a reused additive keystream on three symbols modulo four; and a secret affine map $x\mapsto ax+b$ modulo seven. Table~\ref{tab:kpa} gives the results. The chain of inequalities holds in every row.
+
+Four observations follow. First, key entropy overstates concealment when many keys are equivalent. Four binary blocks have a key of $4.585$ bits, but with no history the ambiguity is only $1.969$ bits, because many permutations produce the same arrangement of a binary string, so the observation reveals the number of ones just as the Hamming-weight observation of Chapter~5 does. The bound of Proposition~\ref{prop:hidebound} is correct and loose. Second, the block permutations degrade at a rate of roughly a half per known pair: for four binary blocks the ambiguity is $1.969$, $1.216$, $0.676$ and $0.356$ bits for $t=0,1,2,3$, and the ternary and five-block cases fall similarly. Third, the reused additive keystream is lost entirely at the first pair, from $6$ bits to $0$, which is the pad-reuse hazard of Proposition~\ref{prop:reuse} in its sharpest form. Fourth, the affine map is perfectly secret for one message, with ambiguity $2.807=\log7$ bits, and then degrades to $2.216$, $0.317$ and $0.045$ bits as pairs accumulate. Its key carries $5.392$ bits, while perfect secrecy for two messages would require at least $2\log 7=5.615$ bits by Corollary~\ref{cor:shannon} applied to the pair, so the decline after the first pair is forced. A scheme that is perfectly secret for one message therefore says nothing about resistance to evidence from earlier messages.
+
+For two further families the conclusion follows from independence and was not measured. Fibre resampling for preserved observables and threshold sharing with fresh randomness for each secret involve no secret that persists across messages, so earlier pairs are independent of the new observation and the ambiguity of a new message is unaffected by the history. The hazard in both is reuse of randomness, which makes the randomness a persistent key and brings the scheme under the analysis above.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}p{6.1cm}rrr@{}}
+\toprule
+Family and sizes (key bits, message bits) & $t$ & $\Hent(K\mid E)$ & $\Hent(X_{\mathrm{new}}\mid Y_{\mathrm{new}},E)$ \\
+\midrule
+Permutation of 4 binary blocks (4.585, 4.000) & 0 & 4.585 & 1.969 \\
+ & 1 & 2.616 & 1.216 \\
+ & 2 & 1.400 & 0.676 \\
+ & 3 & 0.725 & 0.356 \\
+\midrule
+Permutation of 4 ternary blocks (4.585, 6.340) & 0 & 4.585 & 2.760 \\
+ & 1 & 1.825 & 1.178 \\
+ & 2 & 0.647 & 0.427 \\
+\midrule
+Permutation of 5 binary blocks (6.907, 5.000) & 0 & 6.907 & 2.802 \\
+ & 1 & 4.105 & 1.846 \\
+ & 2 & 2.259 & 1.072 \\
+\midrule
+Reused additive keystream, 3 symbols mod 4 (6.000, 6.000) & 0 & 6.000 & 6.000 \\
+ & 1 & 0.000 & 0.000 \\
+ & 2 & 0.000 & 0.000 \\
+\midrule
+Secret affine map modulo 7 (5.392, 2.807) & 0 & 5.392 & 2.807 \\
+ & 1 & 2.585 & 2.216 \\
+ & 2 & 0.369 & 0.317 \\
+ & 3 & 0.053 & 0.045 \\
+\bottomrule
+\end{tabular}
+\caption{Exact ambiguity, in bits, of a new message after $t$ known plaintext and observation pairs made with the same secret.}
+\label{tab:kpa}
+\end{table}
+
+\paragraph{Overhead against established authenticated encryption.} The last experiment compares the constructions with AES-128 in Galois counter mode and ChaCha20 with Poly1305, as implemented in a widely used library. The results come from a single shared two-core machine, with medians of three to nine repetitions, and they establish orders of magnitude and not precise ratios. Two statements were made in advance. The first is a consequence of Corollary~\ref{cor:shannon}: any construction that is perfectly secret must consume at least one random byte per message byte, whereas the two reference constructions consume a key of $16$ or $32$ bytes and a nonce of $12$ bytes whatever the message length. The second is that constructions written in the same language as the experiment, using per-byte arithmetic, will be one to three orders of magnitude slower than library code written in C.
+
+Table~\ref{tab:overhead} gives the results for messages of $64$ KiB and $1$ MiB. Timings at $1$ KiB were dominated by call overhead and are omitted. The pure-Python ChaCha20, whose keystream was checked byte for byte against the library, runs at about $1$ MB/s, and it provides the baseline for per-byte work in the same language. The two perfectly secret constructions consume one random byte per message byte or more, and the sharing construction expands the message by a factor of two or six. The library constructions are faster than every construction implemented here: AES-GCM runs at about $12.9$ GB/s and ChaCha20-Poly1305 at about $3.6$ GB/s on $1$ MiB, against $259$ MB/s for the two-share construction. That comparison mixes two effects and should not be read as an intrinsic ratio. The exclusive-or constructions, the permutation and the aggregation are fast in absolute terms only because Python delegates big-integer arithmetic and slicing to compiled code, so they are not comparable with the per-byte loops, and the construction that does use per-byte finite-field arithmetic, the threshold sharing, runs at $4.7$ MB/s, about fifty times slower than the exclusive-or sharing. The firm findings are the predicted ones. A perfectly secret construction pays in key material and storage, a cost of the order of the message itself that is irreducible by Theorem~\ref{thm:conservation}, while the standard authenticated constructions pay a fixed overhead of $28$ bytes and a key of at most $32$ bytes and rely on a computational assumption. A new construction must therefore justify itself not by speed, which the established ones win decisively, but by a property the established ones lack.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.9cm}>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{1.6cm}rr@{}}
+\toprule
+Construction & Security property & Output per input byte & MB/s at 64 KiB & MB/s at 1 MiB \\
+\midrule
+AES-128-GCM (library) & Computational & $1$, plus $28$ bytes & 11301 & 12939 \\
+ChaCha20-Poly1305 (library) & Computational & $1$, plus $28$ bytes & 2856 & 3618 \\
+ChaCha20 (pure Python) & Computational, unauthenticated & $1$, plus $12$ bytes & 1.03 & 1.05 \\
+Additive pad, key reused & None under reuse & 1 & 316 & 468 \\
+Two-share exclusive-or & Perfect against one share & 2 & 215 & 259 \\
+Shamir 2-of-3 over GF(257) & Perfect against one share & 6 & 4.70 & 4.71 \\
+Secret block permutation & Ambiguity at most $\log N!$ bits & 1 & 234 & 121 \\
+Fibre resampling by shuffle & Preserves the multiset; lossy & 1 & 1.42 & 1.36 \\
+Aggregate with private residual & Leaks the aggregate & 1 & 270 & 252 \\
+\bottomrule
+\end{tabular}
+\caption{Throughput of the constructions and of two library references, on one shared machine. Random bytes consumed per message byte are $1$ for the pad and the two-share construction, $2$ as implemented for the threshold sharing, and none for the aggregate.}
+\label{tab:overhead}
+\end{table}
+
+The composition, preserved-observable and substrate experiments check statements that are theorems, so agreement is expected, and their value is as a check on the statements and on the implementation. The known-plaintext experiment also checks the chain of Theorem~\ref{thm:conservation}, but the rates at which the families degrade are measurements that no result here predicts. The first four experiments are exact calculations on small instances, the last is a timing measurement on one machine, and none tests security in any wider sense.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{The Limits of Deductive Power}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+The monograph began from an observation that is philosophical in form: no deductive intelligence, however powerful, can universally reconstruct information that the available evidence does not determine. The preceding chapters have given the observation a mathematical form and have traced its consequences through five areas, and the present chapter collects them.
+
+The first consequence is a criterion for classifying the sources of difficulty in recovering a hidden object. Where the difficulty is destruction, the information is absent from the observation and no resource of the adversary can supply it. Where the difficulty is computational, the information is present and its extraction is expensive. Where the difficulty is secrecy, the information is present in the observation jointly with a secret the adversary lacks. Proposition~\ref{prop:dpi} separates the first from the others, and Theorem~\ref{thm:conservation} governs the third by showing that the ambiguity imposed on an adversary is paid for, bit for bit, by the entropy of the secret that resolves it for the authorized party. Theorem~\ref{thm:qconservation} relativizes the accounting to a question, and Theorem~\ref{thm:substrate} shows that this accounting cannot be evaded by deriving parameters from rich public material, and Proposition~\ref{prop:expand} shows that it cannot be evaded by deterministic expansion. Computational assumptions can buy concealment beyond the key's entropy, as pseudorandom generators do, and they do so by importing a hardness hypothesis whose status is separate from the information-theoretic argument.
+
+The second consequence concerns the time dimension of security. Reconstruction classes shrink monotonically as evidence accumulates (Lemma~\ref{lem:mono}), so security statements that omit the evidence model are incomplete, and the guarantees of schemes that are safe against the evidence of the present are guarantees about the present. The refinement tables show that an aggregate observation that is highly ambiguous against an uninformed adversary can become fully determined with little side information.
+
+The third consequence concerns the relationship between formal and informal claims. Proposition~\ref{prop:transfer} shows that derivations are guaranteed to transfer from formalizations to the claims they formalize when premises are not strengthened and conclusions are not weakened. These are sufficient conditions and not shown to be necessary, and neither is a matter of derivability. Instruments that certify derivability and artifact integrity are therefore silent on adequacy, which is why a Lean proof or a repository hash is a necessary part of a good announcement and not a sufficient one.
+
+The fourth consequence concerns the physical dimension. A mathematical possibility is not a physical capability, and the ladder of claims in Chapter~1 gives a vocabulary in which the interval between them can be discussed. The reported lattice papers, taken as an illustration, appear to establish the first two rungs and by their authors' account not the rest, a position that is respectable in mathematics and that was, for several days, heard as the sixth.
+
+The fifth consequence concerns the ethics of communication. Proposition~\ref{prop:scope} bounds the information that a scope statement carries about a mechanism, and the discussion following it shows that the bound does not settle whether the statement is harmless, since that depends on the adversary's question and on the causal role of the few bits released. What the bound does show is that scope and mechanism are separable decisions, so that the obligation to correct foreseeable misreadings is not automatically defeated by the obligation to withhold exploitable detail. Whether, in a given episode, the failure to correct reflects deception, negligence, a legitimate restriction or commercially useful ambiguity is a question of evidence that the structure of the episode does not resolve.
+
+Cryptographic security is therefore best understood not as resistance to computation alone but as a carefully specified relationship among information, inference, authorization and physical resources. The wire-tap channel of Wyner \cite{wyner1975} anticipated this view in the information-theoretic setting by showing that secrecy can be obtained from a difference in the noise seen by an authorized receiver and an eavesdropper, with no assumption about computational power, and the present framework generalizes the point by replacing noise with evidence. The guiding proposition of the monograph is that intelligence cannot manufacture missing evidence, that mathematical possibility does not entail physical capability, and that formal verification cannot independently establish the adequacy of its own premises. These three limitations are individually unsurprising. Stated together and applied with discipline, they provide a better foundation for assessing claims about the capabilities of machines than the prevailing assumption that a sufficiently intelligent system will eventually break everything.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\appendix
+\chapter{Computational Appendix}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+The first of the programs below computes every figure reported in Tables~\ref{tab:avg}, \ref{tab:refine} and \ref{tab:other}, and it separates two kinds of computation. The tables are evaluations of the closed-form expressions of Propositions~\ref{prop:binavg} and~\ref{prop:refine}, which is numerical evaluation of a formula and not an experiment. Three checks are independent of those formulas: the conditional entropy of the Hamming-weight observation is recomputed by grouping all $2^n$ strings into fibres for $n\le18$, the entropy under partial evidence is recomputed in the same way for $n=12$ and every $k$, and the mutual information of Proposition~\ref{prop:reuse} is computed from the exact joint distribution of two messages and a pad for $n\le4$. The arithmetic of Table~\ref{tab:other} involves no experiment. The program uses only the standard library and may be run with any recent Python interpreter.
+
+\begin{lstlisting}[language=Python]
+from itertools import product
+from math import comb, log2, pi, e
+from collections import Counter, defaultdict
+
+def entropy(counter):
+    total = sum(counter.values())
+    return -sum(c / total * log2(c / total) for c in counter.values())
+
+def binom_entropy(m):
+    h = 0.0
+    for r in range(m + 1):
+        p = comb(m, r) / 2 ** m
+        h -= p * log2(p)
+    return h
+
+def closed_form_cond(m):
+    # H(X | weight(X)) for X uniform on {0,1}^m
+    return m - binom_entropy(m)
+
+def asymptotic(m):
+    return m - 0.5 * log2(pi * e * m / 2)
+
+# ---- Independent checks by exhaustive enumeration -------------------------
+
+def brute_cond_entropy_weight(n):
+    # H(X | Y) with Y = Hamming weight, by grouping all 2^n strings into fibres
+    fibres = Counter(sum(x) for x in product((0, 1), repeat=n))
+    total = 2 ** n
+    return sum(size / total * log2(size) for size in fibres.values())
+
+def brute_cond_entropy_refined(n, k):
+    # H(X | Y, E) where E reveals the first k coordinates, by grouping strings
+    # according to the pair (weight, revealed prefix)
+    groups = Counter((sum(x), x[:k]) for x in product((0, 1), repeat=n))
+    total = 2 ** n
+    return sum(size / total * log2(size) for size in groups.values())
+
+def brute_pad_reuse_information(n):
+    # I(M1,M2 ; C1,C2) computed from the exact joint distribution of
+    # (M1, M2, K) uniform on n-bit strings, C_i = M_i xor K
+    joint = Counter()
+    for m1, m2, key in product(range(2 ** n), repeat=3):
+        joint[((m1, m2), (m1 ^ key, m2 ^ key))] += 1
+    total = sum(joint.values())
+    pm, pc = Counter(), Counter()
+    for (m, c), cnt in joint.items():
+        pm[m] += cnt
+        pc[c] += cnt
+    info = 0.0
+    for (m, c), cnt in joint.items():
+        info += cnt / total * log2((cnt * total) / (pm[m] * pc[c]))
+    return info
+
+print("Check A: exhaustive enumeration against closed form, Hamming weight")
+worst = 0.0
+for n in range(1, 19):
+    d = abs(brute_cond_entropy_weight(n) - closed_form_cond(n))
+    worst = max(worst, d)
+print("  n = 1..18, largest absolute difference:", f"{worst:.2e}")
+
+print("Check B: exhaustive enumeration against closed form, partial evidence (n = 12)")
+worst = 0.0
+for k in range(0, 13):
+    d = abs(brute_cond_entropy_refined(12, k) - closed_form_cond(12 - k))
+    worst = max(worst, d)
+print("  k = 0..12, largest absolute difference:", f"{worst:.2e}")
+
+print("Check C: pad reuse, mutual information from the exact joint distribution")
+for n in (1, 2, 3, 4):
+    print("  n =", n, " I(M1,M2;C1,C2) =", round(brute_pad_reuse_information(n), 6))
+
+# ---- Closed-form tables ---------------------------------------------------
+
+print()
+print("Table 14.1: averaging of n bits (weight revealed)")
+print("n, log2 C(n,n/2), H(X|Y), asymptotic, H(Y)")
+for n in (4, 8, 12, 16, 20, 24, 32, 64, 128):
+    print(n, round(log2(comb(n, n // 2)), 3), round(closed_form_cond(n), 3),
+          round(asymptotic(n), 3), round(binom_entropy(n), 3))
+
+print()
+print("Table 14.2: n = 64, k coordinates revealed")
+n = 64
+for k in (0, 8, 16, 32, 48, 56, 60, 63, 64):
+    m = n - k
+    h = closed_form_cond(m) if m > 0 else 0.0
+    print(k, round(h, 3), round(h / n, 4))
+
+print()
+print("Last unknown coordinates: m, H, drop from previous m")
+prev = 0.0
+for m in range(1, 9):
+    h = closed_form_cond(m)
+    print(m, round(h, 3), round(h - prev, 3))
+    prev = h
+
+print()
+print("Arithmetic (no experiment): commitments and offsets")
+for N in (10**3, 10**6, 10**9):
+    print(N, round(log2(N) + 64, 2))
+for L in (10**5, 1.2 * 10**6, 10**8):
+    print(L, round(log2(L), 2))
+
+print()
+print("Entropy of a biased bit, P(X=1)=0.99:",
+      round(-(0.99 * log2(0.99) + 0.01 * log2(0.01)), 4))
+
+\end{lstlisting}
+
+The second program carries out the composition, preserved-observable and substrate experiments of Chapter~14 by exhaustive enumeration of the exact joint distributions. Its random corpora are generated from a fixed seed so that the tables can be reproduced.
+
+\begin{lstlisting}[language=Python]
+import random
+from itertools import product
+from math import log2
+from collections import Counter
+
+def H(counter):
+    total = sum(counter.values())
+    return -sum(c / total * log2(c / total) for c in counter.values())
+
+def mutual_information(joint):
+    # joint: Counter over pairs (a, b)
+    ca, cb = Counter(), Counter()
+    for (a, b), c in joint.items():
+        ca[a] += c
+        cb[b] += c
+    return H(ca) + H(cb) - H(joint)
+
+# =========================================================================
+# Experiment 2: composition
+# =========================================================================
+print("Experiment 2a: shares of an n-bit secret S, A uniform, B = S xor A")
+for n in (1, 2, 3, 4):
+    jA, jB, jAB = Counter(), Counter(), Counter()
+    for s, a in product(range(2 ** n), repeat=2):
+        b = s ^ a
+        jA[(s, a)] += 1
+        jB[(s, b)] += 1
+        jAB[(s, (a, b))] += 1
+    print(" n =", n, " I(S;A) =", round(mutual_information(jA), 6),
+          " I(S;B) =", round(mutual_information(jB), 6),
+          " I(S;A,B) =", round(mutual_information(jAB), 6))
+
+print()
+print("Experiment 2b: overlapping window sums of a 12-bit string")
+n, w = 12, 4
+windows = [tuple(range(i, i + w)) for i in range(n - w + 1)]
+strings = list(product((0, 1), repeat=n))
+def obs(x, j):
+    return sum(x[i] for i in windows[j])
+single = []
+for j in range(len(windows)):
+    single.append(H(Counter(obs(x, j) for x in strings)))
+print(" individual leakage I(X;Y_j) = H(Y_j):", [round(v, 3) for v in single])
+print(" j, sum of individual leakages, joint leakage, H(X | Y_1..Y_j)")
+for j in range(0, len(windows) + 1):
+    if j == 0:
+        joint_leak, sum_ind = 0.0, 0.0
+    else:
+        joint_leak = H(Counter(tuple(obs(x, i) for i in range(j)) for x in strings))
+        sum_ind = sum(single[:j])
+    print(" ", j, round(sum_ind, 3), round(joint_leak, 3), round(n - joint_leak, 3))
+
+# =========================================================================
+# Experiment 3: release that preserves selected observables
+# =========================================================================
+print()
+print("Experiment 3: X uniform on {0,1,2,3}^5; release Y uniform over the fibre of f(X)")
+alphabet, length = 4, 5
+space = list(product(range(alphabet), repeat=length))
+def f_sum(x): return sum(x)
+def f_mean_var(x): return (sum(x), sum(v * v for v in x))
+def f_hist(x): return tuple(sorted(x))
+print(" observable, H(f(X)), I(X;Y) for fibre-resampling, H(X|Y), H(X)-H(f(X)), I(X;Y) when Y=(f(X),X_1)")
+HX = log2(len(space))
+for name, f in (("sum", f_sum), ("sum and sum of squares", f_mean_var), ("sorted multiset", f_hist)):
+    fibres = {}
+    for x in space:
+        fibres.setdefault(f(x), []).append(x)
+    Hf = H(Counter(f(x) for x in space))
+    joint = Counter()
+    for x in space:
+        fib = fibres[f(x)]
+        for y in fib:
+            joint[(x, y)] += 1.0 / len(fib)
+    # joint masses are proportional to probabilities; scale to integers for H()
+    scale = 10 ** 9
+    joint_int = Counter({k: v * scale for k, v in joint.items()})
+    I1 = mutual_information(joint_int)
+    joint2 = Counter(((x), (f(x), x[0])) for x in space)
+    I2 = mutual_information(joint2)
+    print(" ", name, round(Hf, 4), round(I1, 4), round(HX - I1, 4), round(HX - Hf, 4), round(I2, 4))
+
+# =========================================================================
+# Experiment 4: substrate-derived families
+# =========================================================================
+print()
+print("Experiment 4: keystream read from a public random text, 3-letter messages, mod 26")
+msgs = list(product(range(26), repeat=3))
+
+def exact_ambiguity(corpus, keys):
+    # keys: list of (offset, step); X uniform on msgs, K uniform on keys
+    L = len(corpus)
+    streams = [tuple(corpus[(o + i * s) % L] for i in range(3)) for o, s in keys]
+    joint = Counter()
+    for x in msgs:
+        for st in streams:
+            y = tuple((x[i] + st[i]) % 26 for i in range(3))
+            joint[(x, y)] += 1
+    marg = Counter()
+    for (x, y), c in joint.items():
+        marg[y] += c
+    return H(joint) - H(marg), len(set(streams))
+
+random.seed(20261201)
+print(" 4a. fixed key space of 16 offsets x 4 steps = 64 keys, corpus length L varies")
+print(" L, distinct keystreams, H(X|Y,P) in bits, log2 of key space")
+for L in (16, 32, 64, 256, 1024, 4096):
+    corpus = [random.randrange(26) for _ in range(L)]
+    keys = [(o, s) for o in range(16) for s in (1, 2, 3, 4)]
+    h, d = exact_ambiguity(corpus, keys)
+    print(" ", L, d, round(h, 4), round(log2(len(keys)), 4))
+
+print(" 4b. key is an offset into the whole text (step 1), key space grows with L")
+print(" L, H(X|Y,P) in bits, log2 L")
+for L in (16, 32, 64, 128, 256):
+    corpus = [random.randrange(26) for _ in range(L)]
+    keys = [(o, 1) for o in range(L)]
+    h, d = exact_ambiguity(corpus, keys)
+    print(" ", L, round(h, 4), round(log2(L), 4))
+
+print(" 4c. a repetitive corpus: the same text repeated, so streams collide")
+for L, period in ((64, 4), (64, 8), (64, 16)):
+    base = [random.randrange(26) for _ in range(period)]
+    corpus = [base[i % period] for i in range(L)]
+    keys = [(o, 1) for o in range(L)]
+    h, d = exact_ambiguity(corpus, keys)
+    print("  L =", L, "period =", period, "distinct keystreams =", d, "H =", round(h, 4), "log2 L =", round(log2(L), 4))
+
+\end{lstlisting}
+
+The third program carries out the known-plaintext experiment. For each family it enumerates every message history and partitions the keys by the observations they would have produced, which gives the exact averages reported in Table~\ref{tab:kpa}, and it checks the chain of inequalities on every row.
+
+\begin{lstlisting}[language=Python]
+from itertools import product, permutations
+from math import log2
+from collections import Counter, defaultdict
+
+def entropy_of(counter):
+    total = sum(counter.values())
+    return -sum(c / total * log2(c / total) for c in counter.values())
+
+def known_plaintext(enc, A, t):
+    # enc[k][x] is the observation of message x under key k; every enc[k] is a
+    # bijection on {0,...,A-1}. Messages and keys are uniform and independent,
+    # and t earlier pairs (x_i, enc_k(x_i)) made with the same key are known.
+    K = len(enc)
+    inv = []
+    for k in range(K):
+        table = [0] * A
+        for x in range(A):
+            table[enc[k][x]] = x
+        inv.append(table)
+    h_key = 0.0     # expected H(K | history)
+    h_msg = 0.0     # expected H(X_new | Y_new, history)
+    for xs in product(range(A), repeat=t):
+        classes = defaultdict(list)
+        for k in range(K):
+            classes[tuple(enc[k][x] for x in xs)].append(k)
+        for members in classes.values():
+            weight = len(members) / K
+            h_key += weight * log2(len(members)) / (A ** t)
+            avg = 0.0
+            for y in range(A):
+                avg += entropy_of(Counter(inv[k][y] for k in members)) / A
+            h_msg += weight * avg / (A ** t)
+    return h_key, h_msg
+
+def block_permutation_family(m, a):
+    msgs = list(product(range(a), repeat=m))
+    index = {x: i for i, x in enumerate(msgs)}
+    enc = []
+    for pi in permutations(range(m)):
+        enc.append([index[tuple(x[pi[j]] for j in range(m))] for x in msgs])
+    return enc, len(msgs)
+
+def additive_family(n, q):
+    msgs = list(product(range(q), repeat=n))
+    index = {x: i for i, x in enumerate(msgs)}
+    enc = []
+    for key in msgs:
+        enc.append([index[tuple((x[j] + key[j]) % q for j in range(n))] for x in msgs])
+    return enc, len(msgs)
+
+def affine_family(p):
+    enc = []
+    for a in range(1, p):
+        for b in range(p):
+            enc.append([(a * x + b) % p for x in range(p)])
+    return enc, p
+
+rows = []
+def run(name, enc, A, tmax):
+    K = len(enc)
+    for t in range(0, tmax + 1):
+        hk, hm = known_plaintext(enc, A, t)
+        rows.append((name, K, A, t, hk, hm))
+        print(f"{name} | key bits {log2(K):.3f} | message bits {log2(A):.3f} | t={t} | "
+              f"H(K|hist)={hk:.4f} | H(X_new|Y_new,hist)={hm:.4f}", flush=True)
+
+print("Experiment 1: known-plaintext resistance with a reused secret")
+enc, A = block_permutation_family(4, 2); run("permutation of 4 binary blocks", enc, A, 3)
+enc, A = block_permutation_family(4, 3); run("permutation of 4 ternary blocks", enc, A, 2)
+enc, A = block_permutation_family(5, 2); run("permutation of 5 binary blocks", enc, A, 2)
+enc, A = additive_family(3, 4);          run("reused additive keystream, 3 symbols mod 4", enc, A, 2)
+enc, A = affine_family(7);               run("secret affine map modulo 7", enc, A, 3)
+
+print()
+print("Chain of Theorem 6.2 with the history as evidence: H(X_new|Y_new,hist) <= H(K|hist) <= H(K)")
+ok = all(hm <= hk + 1e-9 and hk <= log2(K) + 1e-9 for (_, K, A, t, hk, hm) in rows)
+print("holds in every row:", ok)
+
+\end{lstlisting}
+
+The fourth program carries out the overhead comparison. It checks its pure-Python ChaCha20 against the library keystream before timing anything, and it requires one external package, for the AES-GCM and ChaCha20-Poly1305 references. Its timings depend on the machine and will differ in detail.
+
+\begin{lstlisting}[language=Python]
+import os, random, struct, time, statistics, platform
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM, ChaCha20Poly1305
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms
+
+SYSRAND = random.SystemRandom()
+
+# ---------------------------------------------------------------------------
+# Constructions (standard library only, except the two reference AEADs)
+# ---------------------------------------------------------------------------
+
+def xor_bytes(a, b):
+    n = len(a)
+    return (int.from_bytes(a, "big") ^ int.from_bytes(b, "big")).to_bytes(n, "big")
+
+def pad_encrypt(msg, key):
+    # additive pad; key must be as long as the message
+    return xor_bytes(msg, key)
+
+def two_share_encrypt(msg):
+    a = os.urandom(len(msg))
+    return a, xor_bytes(msg, a)
+
+def shamir_2_of_3_encrypt(msg):
+    # threshold 2 of 3 over GF(257), one polynomial per byte, 16-bit shares
+    coeffs = os.urandom(2 * len(msg))
+    c = [(coeffs[2 * i] << 8 | coeffs[2 * i + 1]) % 257 for i in range(len(msg))]
+    s1 = [(m + ci) % 257 for m, ci in zip(msg, c)]
+    s2 = [(m + 2 * ci) % 257 for m, ci in zip(msg, c)]
+    s3 = [(m + 3 * ci) % 257 for m, ci in zip(msg, c)]
+    return s1, s2, s3
+
+def block_permutation_encrypt(msg, perm, block=16):
+    blocks = [msg[i:i + block] for i in range(0, len(msg), block)]
+    return b"".join(blocks[j] for j in perm)
+
+def fibre_resample(msg):
+    # release a uniformly random rearrangement of the bytes (preserves the multiset)
+    data = list(msg)
+    SYSRAND.shuffle(data)
+    return bytes(data)
+
+def aggregate_with_residual(msg, q=256):
+    # aggregate (sum modulo q) is public, residual coordinates retained
+    return sum(msg) % q, msg[:-1]
+
+def chacha20_block(key_words, counter, nonce_words):
+    def qr(s, a, b, c, d):
+        s[a] = (s[a] + s[b]) & 0xffffffff; s[d] ^= s[a]; s[d] = ((s[d] << 16) | (s[d] >> 16)) & 0xffffffff
+        s[c] = (s[c] + s[d]) & 0xffffffff; s[b] ^= s[c]; s[b] = ((s[b] << 12) | (s[b] >> 20)) & 0xffffffff
+        s[a] = (s[a] + s[b]) & 0xffffffff; s[d] ^= s[a]; s[d] = ((s[d] << 8) | (s[d] >> 24)) & 0xffffffff
+        s[c] = (s[c] + s[d]) & 0xffffffff; s[b] ^= s[c]; s[b] = ((s[b] << 7) | (s[b] >> 25)) & 0xffffffff
+    init = [0x61707865, 0x3320646e, 0x79622d32, 0x6b206574] + key_words + [counter] + nonce_words
+    s = init[:]
+    for _ in range(10):
+        qr(s, 0, 4, 8, 12); qr(s, 1, 5, 9, 13); qr(s, 2, 6, 10, 14); qr(s, 3, 7, 11, 15)
+        qr(s, 0, 5, 10, 15); qr(s, 1, 6, 11, 12); qr(s, 2, 7, 8, 13); qr(s, 3, 4, 9, 14)
+    return struct.pack("<16I", *[(x + y) & 0xffffffff for x, y in zip(s, init)])
+
+def chacha20_keystream(key, nonce, length, counter=1):
+    kw = list(struct.unpack("<8I", key))
+    nw = list(struct.unpack("<3I", nonce))
+    out = bytearray()
+    while len(out) < length:
+        out += chacha20_block(kw, counter, nw)
+        counter += 1
+    return bytes(out[:length])
+
+def chacha20_encrypt_pure(msg, key, nonce):
+    return xor_bytes(msg, chacha20_keystream(key, nonce, len(msg)))
+
+# ---------------------------------------------------------------------------
+# Correctness check of the pure-Python ChaCha20 against the library
+# ---------------------------------------------------------------------------
+key = os.urandom(32); nonce = os.urandom(12)
+lib = Cipher(algorithms.ChaCha20(key, struct.pack("<I", 1) + nonce), mode=None).encryptor()
+ref = lib.update(b"\x00" * 1000)
+assert chacha20_keystream(key, nonce, 1000) == ref, "pure ChaCha20 disagrees with the library"
+print("pure-Python ChaCha20 agrees with the library keystream on 1000 bytes")
+
+# ---------------------------------------------------------------------------
+# Timing
+# ---------------------------------------------------------------------------
+def timeit(fn, repeats):
+    best = []
+    for _ in range(repeats):
+        t0 = time.perf_counter(); fn(); best.append(time.perf_counter() - t0)
+    return statistics.median(best)
+
+sizes = {1024: 9, 65536: 5, 1048576: 3}
+print()
+print("Python", platform.python_version(), "|", platform.machine(), "| 2 shared cores, Xeon 2.30 GHz; medians; MB/s = 10^6 bytes per second")
+print("name | size | seconds | MB/s")
+rows = []
+def bench(name, make, size, repeats):
+    fn = make(size)
+    fn()  # warm up
+    t = timeit(fn, repeats)
+    rate = size / t / 1e6
+    rows.append((name, size, t, rate))
+    print(f"{name} | {size} | {t:.6f} | {rate:.2f}", flush=True)
+
+for size, rep in sizes.items():
+    msg = os.urandom(size)
+    pad_key = os.urandom(size)
+    nblocks = size // 16
+    perm = list(range(nblocks)); SYSRAND.shuffle(perm)
+    k = os.urandom(32); n = os.urandom(12)
+    aes = AESGCM(AESGCM.generate_key(128)); chacha = ChaCha20Poly1305(os.urandom(32))
+    bench("AES-128-GCM (library, C)",           lambda s: (lambda: aes.encrypt(n, msg, None)), size, rep)
+    bench("ChaCha20-Poly1305 (library, C)",     lambda s: (lambda: chacha.encrypt(n, msg, None)), size, rep)
+    bench("ChaCha20 (pure Python)",             lambda s: (lambda: chacha20_encrypt_pure(msg, k, n)), size, max(1, rep // 3) if size > 65536 else rep)
+    bench("Additive pad, key reused",           lambda s: (lambda: pad_encrypt(msg, pad_key)), size, rep)
+    bench("Two-share XOR with fresh randomness", lambda s: (lambda: two_share_encrypt(msg)), size, rep)
+    bench("Shamir 2-of-3 over GF(257)",         lambda s: (lambda: shamir_2_of_3_encrypt(msg)), size, max(1, rep // 3) if size > 65536 else rep)
+    bench("Secret block permutation (16-byte blocks)", lambda s: (lambda: block_permutation_encrypt(msg, perm)), size, rep)
+    bench("Fibre resampling (random byte shuffle)",    lambda s: (lambda: fibre_resample(msg)), size, max(1, rep // 3) if size > 65536 else rep)
+    bench("Aggregate with private residual",    lambda s: (lambda: aggregate_with_residual(msg)), size, rep)
+
+print()
+print("Expansion and randomness per input byte (analytic from the constructions)")
+print("AES-GCM: +28 bytes fixed (12-byte nonce, 16-byte tag); key 16 bytes")
+print("ChaCha20-Poly1305: +28 bytes fixed; key 32 bytes")
+print("Pure ChaCha20: +12 bytes nonce; key 32 bytes")
+print("Additive pad: x1.0; 1.0 key byte per message byte")
+print("Two-share XOR: x2.0; 1.0 random byte per message byte")
+print("Shamir 2-of-3 over GF(257): x6.0 (three 16-bit shares); 2.0 random bytes per message byte")
+print("Block permutation: x1.0; key log2(N!) bits for N blocks")
+print("Fibre resampling: x1.0; lossy")
+print("Aggregate with residual: x1.0; keeps n-1 bytes private")
+
+\end{lstlisting}
+
+\clearpage
+\begin{thebibliography}{99}
+\small
+
+\bibitem{allatra2026} Allatra Media. Anthropic Publishes a Quantum Attack on Post-Quantum Encryption Far Too Costly to Run. News report dated 1 December 2026. \url{https://allatra.media/news/ai-tech-anthropic-lattice-papers-quantum-module-lwe}
+
+\bibitem{anthropic2026} Anthropic. Discovering Cryptographic Weaknesses with Claude. Research announcement, July 2026. \url{https://www.anthropic.com/research/discovering-cryptographic-weaknesses}
+
+\bibitem{atmoio2026} atmoio. Anthropic f***ed up. Commentary video, YouTube, December 2026. Cited from the automatically generated English transcript. Satirical commentary, used only as a source of leads.
+
+\bibitem{biggo2026} BigGo Finance. Musk's RSA-2048 Crack Chatter Was Off Target: Anthropic Paper Points to Lattice Math, Not Web Encryption. News report, 2026. \url{https://finance.biggo.com/news/07b1cad7-1edc-4f1b-ad0c-25eae3d41988}
+
+\bibitem{blakley1979} Blakley, G. R. Safeguarding Cryptographic Keys. \emph{Proceedings of the AFIPS National Computer Conference} 48 (1979), 313--317.
+
+\bibitem{blum1984} Blum, M., and Micali, S. How to Generate Cryptographically Strong Sequences of Pseudo-Random Bits. \emph{SIAM Journal on Computing} 13(4) (1984), 850--864.
+
+\bibitem{cellcog2026} CellCog. Anthropic's Lattice Cryptography Papers: What They Show. Blog post, 2026. \url{https://cellcog.ai/blog/anthropic-cryptography-rumor/}
+
+\bibitem{cover2006} Cover, T. M., and Thomas, J. A. \emph{Elements of Information Theory}, 2nd ed. Wiley, 2006.
+
+\bibitem{csa2026} Cloud Security Alliance. Research Note on AI Cryptanalysis and the Assumption Horizon. 20 October 2026. \url{https://labs.cloudsecurityalliance.org/wp-content/uploads/2026/10/CSA_research_note_ai_cryptanalysis_assumption_horizon_20261020-csa-styled.pdf}
+
+\bibitem{cyberscoop2026} CyberScoop. Report on Anthropic's Disclosure of Weaknesses in HAWK and Reduced-Round AES. News report, July 2026.
+
+\bibitem{dodis2008} Dodis, Y., Ostrovsky, R., Reyzin, L., and Smith, A. Fuzzy Extractors: How to Generate Strong Keys from Biometrics and Other Noisy Data. \emph{SIAM Journal on Computing} 38(1) (2008), 97--139.
+
+\bibitem{dwork2006} Dwork, C. Differential Privacy. In \emph{Automata, Languages and Programming (ICALP 2006)}, Lecture Notes in Computer Science 4052, Springer, 2006, 1--12.
+
+\bibitem{dwork2006tcc} Dwork, C., McSherry, F., Nissim, K., and Smith, A. Calibrating Noise to Sensitivity in Private Data Analysis. In \emph{Theory of Cryptography Conference (TCC 2006)}, Lecture Notes in Computer Science 3876, Springer, 2006, 265--284.
+
+\bibitem{equitz1991} Equitz, W. H. R., and Cover, T. M. Successive Refinement of Information. \emph{IEEE Transactions on Information Theory} 37(2) (1991), 269--275.
+
+\bibitem{flyxion2026anon} Flyxion. The Retrospective Collapse of Anonymity. Essay, independent publication, 2026.
+
+\bibitem{flyxion2026lossless} Flyxion. Lossless Projection. Essay, independent publication, 2026.
+
+\bibitem{flyxion2026pls} Flyxion. Persistent Learning Systems. Essay, independent publication, 2026.
+
+\bibitem{flyxion2026priv} Flyxion. The Privatization of Existence. Essay, independent publication, 2026.
+
+\bibitem{flyxion2026qrs} Flyxion. Question-Relative Sufficiency in Learned World Models: From Safe Control to Independent Audit. Essay, independent publication, 2026.
+
+\bibitem{gidney2021} Gidney, C., and Eker\r{a}, M. How to Factor 2048 Bit RSA Integers in 8 Hours Using 20 Million Noisy Qubits. \emph{Quantum} 5 (2021), 433.
+
+\bibitem{alvim2012} Alvim, M. S., Chatzikokolakis, K., Palamidessi, C., and Smith, G. Measuring Information Leakage Using Generalized Gain Functions. In \emph{Proceedings of the 25th IEEE Computer Security Foundations Symposium (CSF 2012)}, 2012, 265--279.
+
+\bibitem{goldwasser1984} Goldwasser, S., and Micali, S. Probabilistic Encryption. \emph{Journal of Computer and System Sciences} 28(2) (1984), 270--299.
+
+\bibitem{goodhart1984} Goodhart, C. A. E. Problems of Monetary Management: The U.K. Experience. In \emph{Monetary Theory and Practice}, Macmillan, 1984, 91--121.
+
+\bibitem{gonthier2008} Gonthier, G. Formal Proof: The Four-Color Theorem. \emph{Notices of the American Mathematical Society} 55(11) (2008), 1382--1393.
+
+\bibitem{hackernews2026} The Hacker News. Report on the HAWK Attack Developed with Claude Mythos Preview. News report, July 2026. \url{https://www.thehackernews.com/2026/07/claude-ai-just-cracked-post-quantum.html}
+
+\bibitem{katz2020} Katz, J., and Lindell, Y. \emph{Introduction to Modern Cryptography}, 3rd ed. Chapman and Hall/CRC, 2020.
+
+\bibitem{kerckhoffs1883} Kerckhoffs, A. La Cryptographie Militaire. \emph{Journal des Sciences Militaires} 9 (1883), 5--38 and 161--191.
+
+\bibitem{klein2009} Klein, G., Elphinstone, K., Heiser, G., et al. seL4: Formal Verification of an OS Kernel. In \emph{Proceedings of the 22nd ACM Symposium on Operating Systems Principles (SOSP 2009)}, 2009, 207--220.
+
+\bibitem{kobeissi2026} Kobeissi, N., and Alperin-Sheriff, J. Public post and comment thread on LinkedIn concerning the handling of the lattice result and the posted digests, December 2026, cited from screenshots supplied for this study. The thread also contains personal remarks between the participants that are not relevant here and are not reported.
+
+\bibitem{langlois2015} Langlois, A., and Stehl\'e, D. Worst-Case to Average-Case Reductions for Module Lattices. \emph{Designs, Codes and Cryptography} 75(3) (2015), 565--599.
+
+\bibitem{lean2021} de Moura, L., and Ullrich, S. The Lean 4 Theorem Prover and Programming Language. In \emph{Automated Deduction (CADE-28)}, Lecture Notes in Computer Science 12699, Springer, 2021, 625--635.
+
+\bibitem{lenat1985} Lenat, D. B., Prakash, M., and Shepherd, M. CYC: Using Common Sense Knowledge to Overcome Brittleness and Knowledge Acquisition Bottlenecks. \emph{AI Magazine} 6(4) (1985), 65--85.
+
+\bibitem{lenat1995} Lenat, D. B. CYC: A Large-Scale Investment in Knowledge Infrastructure. \emph{Communications of the ACM} 38(11) (1995), 33--38.
+
+\bibitem{leroy2009} Leroy, X. Formal Verification of a Realistic Compiler. \emph{Communications of the ACM} 52(7) (2009), 107--115.
+
+\bibitem{lipton2013} Lipton, R. J., and Regan, K. W. \emph{People, Problems, and Proofs: Essays from G\"odel's Lost Letter}. Springer, 2013.
+
+\bibitem{livescience2026} Live Science. AI Found a Weakness in One of the World's Most Studied Encryption Systems: Is Your Data Under Threat? News report, 2026.
+
+\bibitem{massey1994} Massey, J. L. Guessing and Entropy. In \emph{Proceedings of the IEEE International Symposium on Information Theory}, 1994, 204.
+
+\bibitem{mccarthy1969} McCarthy, J., and Hayes, P. J. Some Philosophical Problems from the Standpoint of Artificial Intelligence. In \emph{Machine Intelligence 4}, Edinburgh University Press, 1969, 463--502.
+
+\bibitem{regev2009} Regev, O. On Lattices, Learning with Errors, Random Linear Codes, and Cryptography. \emph{Journal of the ACM} 56(6) (2009), Article 34.
+
+\bibitem{reiter1980} Reiter, R. A Logic for Default Reasoning. \emph{Artificial Intelligence} 13(1--2) (1980), 81--132.
+
+\bibitem{renyi1961} R\'enyi, A. On Measures of Entropy and Information. In \emph{Proceedings of the Fourth Berkeley Symposium on Mathematical Statistics and Probability}, vol.\ 1, University of California Press, 1961, 547--561.
+
+\bibitem{shamir1979} Shamir, A. How to Share a Secret. \emph{Communications of the ACM} 22(11) (1979), 612--613.
+
+\bibitem{shannon1948} Shannon, C. E. A Mathematical Theory of Communication. \emph{Bell System Technical Journal} 27 (1948), 379--423 and 623--656.
+
+\bibitem{shannon1949} Shannon, C. E. Communication Theory of Secrecy Systems. \emph{Bell System Technical Journal} 28(4) (1949), 656--715.
+
+\bibitem{shor1997} Shor, P. W. Polynomial-Time Algorithms for Prime Factorization and Discrete Logarithms on a Quantum Computer. \emph{SIAM Journal on Computing} 26(5) (1997), 1484--1509.
+
+\bibitem{smith2009} Smith, G. On the Foundations of Quantitative Information Flow. In \emph{Foundations of Software Science and Computational Structures (FoSSaCS 2009)}, Lecture Notes in Computer Science 5504, Springer, 2009, 288--302.
+
+\bibitem{skalse2022} Skalse, J., Howe, N., Krasheninnikov, D., and Krueger, D. Defining and Characterizing Reward Hacking. In \emph{Advances in Neural Information Processing Systems 35 (NeurIPS 2022)}, 2022.
+
+\bibitem{sweeney2002} Sweeney, L. k-Anonymity: A Model for Protecting Privacy. \emph{International Journal of Uncertainty, Fuzziness and Knowledge-Based Systems} 10(5) (2002), 557--570.
+
+\bibitem{vernam1926} Vernam, G. S. Cipher Printing Telegraph Systems for Secret Wire and Radio Telegraphic Communications. \emph{Journal of the American Institute of Electrical Engineers} 45 (1926), 109--115.
+
+\bibitem{wccftech2026} Wccftech. Elon Musk Said He Heard Anthropic Cracked 2048-Bit RSA Encryption, but the Upcoming Paper's Leaked Title Suggests Otherwise. News report, 2026. \url{https://wccftech.com/elon-musk-said-he-heard-anthropic-cracked-2048-bit-rsa-encryption-but-the-upcoming-papers-leaked-title-suggests-otherwise/}
+
+\bibitem{wigner1960} Wigner, E. P. The Unreasonable Effectiveness of Mathematics in the Natural Sciences. \emph{Communications on Pure and Applied Mathematics} 13(1) (1960), 1--14.
+
+\bibitem{wyner1975} Wyner, A. D. The Wire-Tap Channel. \emph{Bell System Technical Journal} 54(8) (1975), 1355--1387.
+
+\bibitem{yao1982} Yao, A. C. Theory and Applications of Trapdoor Functions. In \emph{Proceedings of the 23rd IEEE Symposium on Foundations of Computer Science}, 1982, 80--91.
+
+\end{thebibliography}
+\end{document}

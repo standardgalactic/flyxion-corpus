@@ -1,0 +1,124 @@
+% parts/04-compression/ch27-memory-compressed-history. tex
+\chapter{Memory as Compressed History}
+\label{ch:memory-compressed-history}
+
+\epigraph{%
+  Memory is not a filing cabinet.
+  It is a lossy compression scheme
+  optimised for the queries we are likely to run.%
+}{---}
+
+
+\begin{phenonote}
+What you carry of the past is not the past. It is a
+reconstruction that has already been edited by the time
+that followed. Each retrieval slightly alters the stored
+version. Each retelling shapes the memory in the direction
+of the telling. The archive and the act of consulting
+the archive are not separate processes. You are always
+reading and writing at the same time.
+\end{phenonote}
+
+\figMemoryCompression
+
+\noindent
+This chapter unifies the compression machinery
+developed in Chapters~23--26 into a single theorem:
+memory is reliable exactly when the compression it applies
+is sufficient for the retrieval query.
+
+\begin{definition}[Memory System]
+\label{def:memory-system}
+A \keyterm{memory system} is a pair $(\compress, \reconstruct)$
+where $\compress: \Gamma \to \mathcal{Z}$ maps histories to stored records,
+and $\reconstruct: \mathcal{Z} \times \mathcal{Q} \to \mathcal{Y}$
+maps stored records and retrieval queries to responses.
+\end{definition}
+
+\begin{theorem}[Memory as Compressed History]
+\label{thm:memory-compressed-history}
+A memory system $(\compress, \reconstruct)$ reliably answers
+query $q: \Gamma \to \mathcal{Y}$ if and only if
+$\compress$ is a \emph{sufficient compression} for $q$:
+\[
+  \compress(\gamma_1) = \compress(\gamma_2)
+  \;\Rightarrow\;
+  q(\gamma_1) = q(\gamma_2).
+\]
+Equivalently, $q = \hat{q} \circ \compress$
+for some well-defined $\hat{q}: \mathcal{Z} \to \mathcal{Y}$.
+\end{theorem}
+
+\begin{proof}
+$(\Rightarrow)$: If memory is reliable and $\compress(\gamma_1) = \compress(\gamma_2) = z$,
+then $q(\gamma_1) = \reconstruct(z,q) = q(\gamma_2)$.
+
+$(\Leftarrow)$: If $\compress$ is sufficient for $q$,
+define $\hat{q}(z) = q(\gamma)$ for any $\gamma \in \compress^{-1}(z)$
+(well-defined by sufficiency).
+Then $\reconstruct(z,q) \defeq \hat{q}(z)$ gives reliable retrieval. \qed
+\end{proof}
+
+\begin{corollary}[Mutual Information Bound]
+Memory retrieval for $q$ is reliable iff
+$I(\Gamma;\mathcal{Z}) \ge I(\Gamma;q)$.
+\end{corollary}
+
+\begin{proof}
+The mutual information $I(\Gamma; \hat\Gamma)$ between
+the original history and its reconstruction is bounded by
+$I(\Gamma;\hat\Gamma) \le H(\compress(\Gamma)) = S_{\compress}$,
+since the reconstruction $\hat\Gamma$ is a function of $\compress(\Gamma)$
+and conditioning can only reduce entropy:
+$I(\Gamma;\hat\Gamma) \le I(\Gamma; \compress(\Gamma)) = H(\compress(\Gamma)) - H(\compress|\Gamma) = H(\compress(\Gamma))$.
+\qed
+\end{proof}
+
+\begin{insight}[Query-Specific Compression]
+There is no single best memory compression.
+Optimal compression depends on the queries the system expects.
+Episodic memory (``what happened at time $t$?'')
+requires high-resolution temporal compression;
+semantic memory (``what kind of thing is $X$?'') tolerates coarser schema compression.
+\end{insight}
+
+\mnote{Context-length limitations in transformer LLMs
+are a direct instance: the attention compression is sufficient
+only for queries answerable from the compressed context window.}
+
+\begin{proposition}[Forgetting Destroys Sufficiency]
+If $\compress_1$ is sufficient for $q$
+and $\compress_2 = f \circ \compress_1$ is a further coarsening,
+then $\compress_2$ may fail to be sufficient for $q$.
+Entropy increase $\Delta H = H(\compress_2) - H(\compress_1) \ge 0$
+measures the potential sufficiency loss.
+\end{proposition}
+
+\begin{proof}
+Let $T > D$ (forgetting threshold).
+The compressed history $\compress_D(\gamma)$ contains
+only information from lags $k \le D$.
+For a query $q$ that depends on lag $k > D$
+(e.g., $q(\gamma) = \gamma_{t-k}$ for some $k > D$),
+the compression has discarded the relevant information:
+$\E[q(\gamma) \mid \compress_D(\gamma)] \neq q(\gamma)$ in general.
+By \thmref{thm:memory-compressed-history},
+sufficiency fails when the compression drops query-relevant information. \qed
+\end{proof}
+
+\section*{Exercises}
+
+\begin{enumerate}[label=\textbf{27.\arabic*.}, leftmargin=3em]
+\item
+Let $\Gamma = \{0,1\}^n$ and $q(\gamma) = \sum_i \gamma_i$.
+Describe the coarsest sufficient compression.
+How many bits does it require?
+
+\item
+Give two queries $q_1, q_2$ such that no single compression is sufficient for both.
+Describe the finest compression sufficient for both simultaneously.
+
+\item
+Prove that any composition $\compress_2 \circ \compress_1^{-1}$
+can only decrease the set of queries for which the system is sufficient.
+\end{enumerate}

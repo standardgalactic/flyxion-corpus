@@ -1,0 +1,238 @@
+% parts/02-foundations/ch11-graphs-networks.tex
+\chapter{Graphs and Networks}
+\label{ch:graphs-networks}
+
+\epigraph{%
+  A network is a constraint system made visible.%
+}{---}
+
+
+\begin{phenonote}
+Connection is not uniform. Some people are connected to many others;
+most people are connected to few. Some connections carry a lot;
+others carry almost nothing. A network that looks dense from the
+outside can be effectively disconnected if the connections between
+its major clusters are thin enough. What matters is not how many
+connections exist but which paths actually work.
+\end{phenonote}
+
+\noindent
+Chapter~\ref{ch:sets-relations} established the bijection between
+admissibility relations and directed graphs. \parencite{watts1999small}
+This chapter develops the quantitative theory:
+centrality, spectral properties, and above all
+the reachability matrix as transitive closure.
+The load-bearing proof shows that for finite systems,
+reachability equals transitive closure —
+the combinatorial foundation for everything in Part~\ref{part:institutions}.
+
+% ── 11.1 ─────────────────────────────────────────────────────
+\section{Weighted Admissibility}
+\label{sec:weighted-admissibility}
+
+Real admissibility relations are rarely binary.
+A transition $(x,y)$ may be more or less admissible
+depending on the capacity field $\Phi$.
+
+\begin{definition}[Weighted Admissibility Graph]
+\label{def:weighted-admissibility}
+A \keyterm{weighted admissibility graph} is a directed graph
+$\mathcal{G} = (\mathcal{V}, \mathcal{E}, w)$
+where $w: \mathcal{E} \to \R_{>0}$ assigns a weight
+$w(x,y) = \Phi(x,t)/\Phi_{\max}$ to each edge.
+High weight = highly admissible transition;
+low weight = barely admissible.
+The weighted adjacency matrix $\mathbf{W}$ has
+$\mathbf{W}_{ij} = w(x_i, x_j)$ if $(x_i,x_j)\in\mathcal{E}$, else $0$.
+\end{definition}
+
+% ── 11.2 ─────────────────────────────────────────────────────
+\section{Reachability as Transitive Closure}
+\label{sec:transitive-closure-proof}
+
+\begin{theorem}[Reachability Matrix Theorem]
+\label{thm:reachability-matrix}
+Let $\mathbf{A}$ be the $N\times N$ binary adjacency matrix
+of a finite directed graph $\mathcal{G}$ on $N$ nodes.
+Define the reachability matrix
+\[
+  \mathbf{R} = \mathbf{1}\!\left[\sum_{k=0}^{N-1} \mathbf{A}^k \ge 1\right]
+  \quad\text{(entrywise boolean)}.
+\]
+Then $\mathbf{R}_{ij} = 1$ if and only if
+there exists a directed path from node $i$ to node $j$.
+Moreover, $\mathbf{R}$ is the transitive closure of $\mathbf{A}$.
+\end{theorem}
+
+\begin{proof}
+\emph{Step 1: Path counting.}
+$(\mathbf{A}^k)_{ij}$ counts the number of directed walks
+of length exactly $k$ from $i$ to $j$.
+Therefore $(\sum_{k=0}^{N-1}\mathbf{A}^k)_{ij} \ge 1$
+iff there exists a walk of some length $\le N-1$ from $i$ to $j$.
+
+\emph{Step 2: Walks of length $\le N-1$ suffice.}
+If there exists any walk from $i$ to $j$,
+there exists one of length $\le N-1$.
+Proof: any walk of length $\ge N$ must revisit a node
+(by pigeonhole: $N$ nodes, $>N-1$ steps).
+Removing the cycle reduces the walk length
+while preserving reachability.
+By induction, we reach a simple path of length $\le N-1$.
+
+\emph{Step 3: $\mathbf{R}$ is the transitive closure.}
+The transitive closure of $\mathbf{A}$ is the smallest
+reflexive transitive relation containing $\mathbf{A}$.
+$\mathbf{R}_{ij} = 1$ iff $j$ is reachable from $i$ by a directed path,
+which is exactly the transitive closure condition. \qed
+\end{proof}
+
+% ── 11.3 ─────────────────────────────────────────────────────
+\section{Spectral Reachability}
+\label{sec:spectral-reachability}
+
+For weighted graphs, the spectral properties of $\mathbf{W}$
+reveal the structure of reachability.
+
+\begin{definition}[Graph Laplacian]
+\label{def:graph-laplacian}
+The \keyterm{graph Laplacian} is
+$\mathbf{L} = \mathbf{D} - \mathbf{W}$
+where $\mathbf{D}_{ii} = \sum_j \mathbf{W}_{ij}$ (degree matrix).
+For undirected graphs, $\mathbf{L}$ is positive semi-definite.
+\end{definition}
+
+\begin{proposition}[Spectral Gap and Connectivity]
+\label{prop:spectral-gap}
+The number of connected components of an undirected weighted graph
+equals the multiplicity of eigenvalue $0$ of $\mathbf{L}$.
+The \keyterm{algebraic connectivity} (Fiedler value)
+$\lambda_2(\mathbf{L}) > 0$
+iff $\mathcal{G}$ is connected,
+and larger $\lambda_2$ indicates faster mixing
+and stronger overall reachability.
+\end{proposition}
+
+\begin{proof}
+Let $\mathbf{L} = \mathbf{D} - \mathbf{W}$ be the Laplacian.
+For any vector $f \in \R^N$:
+$f^\top \mathbf{L} f = \sum_{i,j} W_{ij}(f_i - f_j)^2 \ge 0$,
+so $\mathbf{L}$ is positive semidefinite and all eigenvalues are non-negative.
+
+The constant vector $\mathbf{1}$ satisfies $\mathbf{L}\mathbf{1} = \mathbf{0}$
+(each row sums to zero), so $0$ is always an eigenvalue.
+
+If $\mathcal{G}$ has $k$ connected components $C_1,\ldots,C_k$,
+the indicator vectors $\mathbf{1}_{C_\ell}$ are all null vectors of $\mathbf{L}$
+(since no edges cross components, all cross-terms vanish),
+giving $k$ linearly independent zero eigenvectors.
+Conversely, if $f$ is a zero eigenvector then
+$\sum_{ij}W_{ij}(f_i-f_j)^2 = 0$, so $f_i = f_j$ whenever $W_{ij}>0$,
+meaning $f$ is constant on each connected component.
+The null space dimension equals the number of components.
+
+The Fiedler value $\lambda_2 > 0$ iff the null space is one-dimensional,
+iff the graph is connected.
+The spectral gap controls mixing: for random walks,
+convergence to the stationary distribution is $O(e^{-\lambda_2 t})$,
+so larger $\lambda_2$ gives faster reachability. \qed
+\end{proof}
+
+The spectral gap $\lambda_2$ is the continuous analogue
+of the SCC structure from \chref{ch:sets-relations}:
+large $\lambda_2$ = high internal reachability density
+= the graph acts like one big strongly connected component.
+
+% ── 11.4 ─────────────────────────────────────────────────────
+\section{Random Walks and Admissibility Diffusion}
+\label{sec:random-walks}
+
+A random walk on $\mathcal{G}$ with transition matrix
+$\mathbf{P}_{ij} = \mathbf{W}_{ij}/\mathbf{D}_{ii}$
+defines a Markov chain on the state space.
+
+\begin{proposition}[Random Walk Reachability]
+\label{prop:rw-reachability}
+The probability of reaching $j$ from $i$ in $k$ steps is
+$(\mathbf{P}^k)_{ij}$.
+The hitting time $T_{ij} = \min\{k : \text{walk at }j \text{ starting from }i\}$
+satisfies $\E[T_{ij}] \le N/\lambda_2$ for connected graphs.
+\end{proposition}
+
+\begin{proof}
+The first claim is the standard Markov chain result:
+$(\mathbf{P}^k)_{ij}$ sums the probabilities of all length-$k$ paths from $i$ to $j$,
+which equals the $k$-step transition probability by the Chapman-Kolmogorov equation.
+
+For the hitting time bound:
+let $\pi$ be the stationary distribution ($\pi = \mathbf{D}\mathbf{1}/\text{vol}(\mathcal{G})$
+for weighted graphs with $\text{vol} = \sum_i D_{ii}$).
+The spectral expansion of $\mathbf{P}^k$ gives
+$|(\mathbf{P}^k)_{ij} - \pi_j| \le (1 - \lambda_2)^k / \sqrt{\pi_i\pi_j}$.
+Setting $(1-\lambda_2)^k \approx e^{-k\lambda_2} < \epsilon$ gives
+$k > \log(1/\epsilon)/\lambda_2$ steps to reach $\epsilon$-mixing.
+For $\epsilon = 1/(2N)$ and $\pi_j \ge 1/N$, the walk has positive probability
+of being at $j$ within $O(N/\lambda_2)$ steps.
+The Markov inequality then gives $\E[T_{ij}] \le N/\lambda_2$. \qed
+\end{proof}
+
+\begin{insight}[Networks as Reachability Machines]
+  A network is not merely a static structure.
+  It is a \emph{reachability machine}:
+  its job is to make every node accessible from every other node,
+  within a time bounded by $N/\lambda_2$.
+  High spectral gap = efficient reachability machine.
+  Network design (the internet, neural circuits, trade networks)
+  is the problem of maximising $\lambda_2$
+  subject to admissibility and cost constraints.
+\end{insight}
+
+% ── 11.5 ─────────────────────────────────────────────────────
+\section{Reachability and Centrality}
+\label{sec:centrality}
+
+\begin{definition}[Reachability Centrality]
+\label{def:reach-centrality}
+The \keyterm{reachability centrality} of node $i$ is
+\[
+  C_R(i) = \frac{\sum_j \mathbf{R}_{ij}}{\sum_{i,j}\mathbf{R}_{ij}},
+\]
+the fraction of all nodes reachable from $i$.
+A node with high $C_R$ sits at a position
+from which much of the network is accessible.
+\end{definition}
+
+Reachability centrality differs from standard degree centrality
+(which counts edges, not paths) and betweenness centrality
+(which counts paths through a node).
+It directly operationalises the CPR concept of
+``a state from which many futures are accessible.''
+
+\section*{Exercises}
+
+\begin{enumerate}[label=\textbf{11.\arabic*.}, leftmargin=3em]
+
+\item
+Compute $\mathbf{A}$, $\mathbf{A}^2$, and $\mathbf{R}$
+for the graph with nodes $\{1,2,3,4\}$
+and edges $1\to2$, $2\to3$, $3\to4$, $4\to2$ (a path plus a cycle).
+Identify the SCCs and verify $\mathbf{R}$.
+
+\item
+Prove that $\mathbf{R} = \mathbf{R}^2$ (the reachability matrix
+is idempotent as a boolean matrix).
+Interpret: if $j$ is reachable from $i$ and $k$ is reachable from $j$,
+then $k$ is reachable from $i$.
+
+\item
+For a complete directed graph on $N$ nodes ($\mathbf{A}_{ij}=1$ for all $i\neq j$),
+show $\mathbf{R}$ is the all-ones matrix.
+What is the reachability centrality of every node?
+
+\item
+(Network design.) You must add one directed edge to a disconnected graph
+to maximise the increase in $\sum_{ij}\mathbf{R}_{ij}$.
+Show that the optimal edge connects the SCC with the highest
+out-reachability to the SCC with the highest in-reachability.
+
+\end{enumerate}

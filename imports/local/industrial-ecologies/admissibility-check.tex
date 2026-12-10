@@ -1,0 +1,132 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{fontspec}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{parskip}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{bm}
+
+\setmainfont{TeX Gyre Termes}
+
+\titleformat{\section}{\normalfont\Large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries}{\thesubsection}{1em}{}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    urlcolor=black,
+    citecolor=black
+}
+
+\title{\textbf{Rendering as Admissibility Check: Headless Blender as a Diagnostic Instrument Across the Corpus}}
+\author{Flyxion \\ Independent Researcher}
+\date{August 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Headless Blender is ordinarily treated as an illustration tool: a way to make an already-understood idea legible to a reader. Across the Centerfuge cutaway, the sixteen-scene repository experiment suite, and the eight-facility Industrial Ecologies package, it has instead been used as a diagnostic instrument, one whose failures are as informative as its successes. A script that raises \texttt{ModuleNotFoundError}, targets a retired enum, or occludes its own label is not merely broken; it is reporting that a claimed geometric or causal structure was never actually built. This essay surveys the three suites, extracts the common infrastructure (a shared harness, deterministic seeding, JSON sidecars, exit-code discipline) that makes this diagnostic use possible, and proposes a roadmap for each cluster together with a unifying "render ledger" that would connect scenes to the source computations and repositories they claim to depict.
+\end{abstract}
+
+\section{Rendering as a Claim, Not a Picture}
+
+A render is usually read as decoration: a picture attached after the fact to a result that already stands on its own. The debugging history behind the Centerfuge cutaway, the material-sorting vortex, the hyperbolation cognet, and the house-scale distribution network suggests a different reading. Each script made an implicit claim about spatial structure explicit, and each failure exposed that the claim had not actually been satisfied.
+
+The first failures were environmental rather than conceptual: a missing \texttt{common} module on the Python path, a Blender 4.0 installation being handed an enum name (\texttt{BLENDER\_EEVEE\_NEXT}) that only exists in 4.2, a material property (\texttt{surface\_render\_method}) that likewise postdates the installed version. These are unglamorous failures, but they are still informative in the same sense that a compile error is informative: they say that the artifact as written cannot yet be evaluated, prior to any question of whether it is correct.
+
+The second class of failures was more interesting, because the scripts ran to completion and still misrepresented the structure they were supposed to depict. A label was cropped by an overly tight camera. A corrected label, moved to fix the cropping, was placed behind an opaque block and rendered invisible rather than merely small. Most tellingly, the dark "aperture" in the cutaway render, which was supposed to expose the internal rotors of a material-sorting mechanism, turned out to be an opaque cube parked in front of the machine. Nothing was cut away; the machine was simply hidden behind a black rectangle that happened to look, at low resolution, like a cross-section. Blender did not object to this, because nothing in the scene graph asserted that the shape needed to be a genuine Boolean cutaway. The rendering pipeline had no admissibility check for the claim "this is a cutaway" beyond "this pixel is dark here." Only visual inspection against the stated intent (see the rotors) caught the gap.
+
+This is the pattern the rest of the essay takes as its organizing idea. A render is a claim about a structure: a mechanism, a field, a process, an institution. Headless rendering is valuable, beyond illustration, exactly when the pipeline is set up so that the claim can fail visibly, and preferably so that it fails loudly (a nonzero exit code) rather than quietly (a script that reports "renders written to output" after silently skipping three of four scenes, which is what \texttt{render\_all.sh} did before it was given \texttt{set -euo pipefail} and \texttt{--python-exit-code 1}).
+
+\section{Shared Infrastructure}
+
+All three suites converge on the same skeleton, which is worth stating on its own because it is what makes cross-project comparison and later integration possible.
+
+\begin{itemize}[leftmargin=1.5em]
+\item \textbf{A common harness.} Each project factors shared setup (scene reset, camera and light rigging, material construction, label placement, version-appropriate engine selection) into a single \texttt{common.py}, imported by every scene script via an explicit \texttt{PYTHONPATH} export rather than relative import magic that headless Blender's isolated interpreter does not reliably resolve.
+\item \textbf{Deterministic parameters.} Resolution, seed, sample count, renderer, output directory, and a no-render (geometry-only) mode are exposed uniformly, so a scene can be re-run byte-for-byte or swept across seeds without editing the script body.
+\item \textbf{Dual output.} Every scene writes both a \texttt{.blend} file, which preserves the full scene graph for later inspection or re-rendering at higher fidelity, and a \texttt{.png}, which is the artifact actually consumed by a reader.
+\item \textbf{JSON sidecars.} The Industrial Ecologies suite in particular attaches a JSON metrics file to every render, recording the underlying quantities (material, water, energy, recovery, contamination, unresolved-loss) that the geometry is a rendering \emph{of}. This is the single most important design decision in the whole body of work, because it is what prevents a render from drifting into being illustrative scenery with no computational referent.
+\item \textbf{A batch runner and gallery.} \texttt{render\_all.sh} iterates the scene list under a shared \texttt{PYTHONPATH} and now exits on first genuine failure; \texttt{experiments/index.html} (with a one-directory-up redirect \texttt{index.html} for GitHub Pages) displays the resulting PNGs with per-repository filters, lazy loading, and click-to-enlarge viewing, with no external libraries or build step.
+\end{itemize}
+
+Two of the debugging episodes are worth flagging as design lessons rather than one-off bugs, because they recur across the three suites and should inform anything built on top of this harness going forward.
+
+First, silent partial success is worse than an outright crash. The original runner continued past a failed scene and still printed a success line at the end, which is exactly the failure mode that a repair-oriented framework should refuse: a ledger that reports completion without having actually admitted every entry. The fix, \texttt{set -euo pipefail} in the shell runner plus \texttt{--python-exit-code 1} on the Blender invocation, is a small piece of engineering, but it is the render pipeline's version of an admissibility gate: a scene that cannot be evaluated should refuse to report as if it had been.
+
+Second, "it looks the same" is a legitimate bug report, and the correct response is not to re-explain what changed conceptually but to check, mechanically, whether the file on disk actually contains the claimed change (\texttt{grep} for the new camera coordinates, \texttt{stat} the PNG timestamps). The cutaway framing fix went through two full rounds where the description of the fix was correct but the file had not actually been overwritten with it. This is a small-scale instance of a distinction that recurs throughout the broader corpus: a stated repair and an executed repair are not the same event, and only the latter should be allowed to close the associated issue.
+
+\section{The Repository Experiment Suite: A Taxonomy of Eight Domains}
+
+The second suite generalizes the Centerfuge pattern (make an implicit spatial mechanism explicit, then let rendering fail against it) across eight existing repositories that were judged to already carry latent geometric or causal structure. The selection criterion, in each case, was whether a render could expose something a symbolic or numeric output could not: an intersection, an occlusion, a discontinuity, a coordinate error, or a mismatch between two representations of what should be the same underlying state.
+
+\begin{itemize}[leftmargin=1.5em]
+\item \textbf{calculus.} Orthodrome construction stages, competing planetary ring configurations, and lunar-libration visibility envelopes render the already-formal geometry of the orthodromic infrastructure and libration-field work, with the specific goal of catching intersection and coordinate errors that a purely symbolic derivation could miss.
+\item \textbf{TARTAN.} Scalar field $\Phi$, vector field $\bm{v}$, and entropy $S$ are rendered together as terrain, streamlines, particles, and translucent isosurfaces, with parameter sweeps comparing low-entropy channels against turbulent regions. This is the suite's clearest case for treating render as measurement rather than illustration, since the JSON/CSV sidecar is what keeps the picture tethered to the simulation instead of letting it become scenery.
+\item \textbf{HYDRA.} Personas or agents appear as moving nodes with visible trails, neighborhoods, and phase relationships, aimed specifically at distinguishing apparent convergence from actual state equivalence, phase locking from phase drift, and persona splitting from simple divergence.
+\item \textbf{autogenerative-dynamics.} Recursive lattices, tiling growth, branching constraints, and repair-after-deletion are rendered across many seeds to produce contact sheets, which shift the question from "does this form look good" to "which forms are structurally stable across perturbation," a distinction only a batch of renders, not a single one, can answer.
+\item \textbf{cliodynamics.} Historical trajectories as braids, institutional states as basins, and shocks as propagating deformations, with multiple branching continuations from a shared state. This is the one domain in the set where the geometry is explicitly schematic rather than measured, and the corresponding discipline is to keep it visibly schematic so spatial proximity in the render is never mistaken for a quantitative historical claim.
+\item \textbf{Spherepop.} The four primitive operators (Pop, Refuse, Bind, Collapse) are rendered as an executable three-dimensional gate: an input assignment is animated through to a state transition, functioning as a visual verification companion to the Unicode gate formalization, since the same construction can be checked against every input combination.
+\item \textbf{Chloroplasts.} Layered membranes, light interception, and transport paths are rendered under varying illumination angles to compare surface exposure, self-shadowing, and transport distance across alternative internal arrangements, a case where the geometry is close to literally physical rather than metaphorical.
+\item \textbf{alphabet.} The most abstract case: symbols occupy a shared base space while domain-specific languages form local fibers, with translation rendered as constrained transport between fibers. The stated discipline here, and the correct one, is that this visualization is only useful if the geometry records actual mappings and actual translation failures, rather than assigning arbitrary positions to words for effect.
+\end{itemize}
+
+The second volume of the suite extends this taxonomy with eight further scenes: spherical Voronoi infrastructure, trajectory-annotated fracture, recursive veiling, constrained worldline selection, indexed recoverability, deferred Spherepop closure, chloroplast proton-gradient transport, and semantic holonomy across DSLs. These read as direct continuations of the first eight rather than a new category, deepening cliodynamics, Spherepop, Chloroplasts, and alphabet in particular.
+
+\section{Industrial Ecologies: Eight Facilities, One Accounting Frame}
+
+The third suite moves away from illustrating existing repositories and instead builds eight original facility simulators: an integrated factory, coupled ecological cycles, a pulp/paper/plywood mill, a yogurt production line, a semiconductor fabrication plant, an inspection-first recycling depot, a research laboratory, and a cooking/food-processing line.
+
+The organizing decision, stated directly in the specification, is that each simulation exposes material, water, energy, recovery, contamination, and unresolved-loss pathways rather than routing waste to an external sink that the geometry never shows. This is the same discipline as TARTAN's sidecar requirement, applied to industrial process design instead of field theory: a facility render is a claim about where inputs go, and the claim is falsifiable exactly to the extent that every pathway, including the ones that fail to close, is represented somewhere in the scene or its JSON sidecar.
+
+This matters because the standard failure mode of process diagrams, in both engineering and popular science communication, is to draw the recovery loop and quietly omit the leakage term. A facility diagram that shows a closed material loop, with no rendered or logged path for contamination, unrecovered heat, or unsorted residue, is making an implicit and usually false claim of closure. The Industrial Ecologies sidecars are structured specifically to prevent that omission from being invisible.
+
+\section{Roadmap by Cluster}
+
+\subsection{Centerfuge}
+
+The immediate defect, the opaque cube standing in for a cutaway, has already been corrected by constructing a genuine open cylindrical housing rather than an occluding solid. The next round of development should extend the same discipline to the mechanism's internals:
+
+\begin{itemize}[leftmargin=1.5em]
+\item Parametrize rotor count, pitch, and classification-radius bands so the same script can render the small-appliance and house-scale variants without a forked codebase.
+\item Replace the illustrative sorted-output bins with flow-line geometry driven by an actual classification rule (radius, density, or material-tag thresholds) read from a small config file, so the visual sorting outcome is a rendering of a rule rather than a hand-placed arrangement.
+\item Attach a JSON sidecar recording the same quantities the Industrial Ecologies suite already tracks (material throughput, misclassification rate, recovered fraction), which would let Centerfuge be read as a domestic-scale instance of the same accounting frame rather than a one-off mechanical illustration.
+\item Add a render-time consistency check that fails the build if a label's projected screen-space bounding box falls outside the camera frustum or behind an opaque object closer to the camera, which would have caught both the cropping and the occlusion bugs mechanically instead of by visual inspection.
+\end{itemize}
+
+\subsection{The Repository Experiment Suite}
+
+The clearest gap is that most of the sixteen (now twenty-four, across two volumes) scenes still render illustrative geometry rather than geometry driven by the actual state of the corresponding simulation.
+
+\begin{itemize}[leftmargin=1.5em]
+\item For TARTAN, HYDRA, and Spherepop in particular, the render should consume a state file written by the actual simulator run (a $\Phi$/$\bm{v}$/$S$ field snapshot, an agent-state log, a gate truth table) rather than constructing representative-looking geometry from scratch. This converts each scene from an illustration of the theory into a verification tool for a specific run.
+\item For autogenerative-dynamics and Spherepop, extend the single-seed render into the seed-sweep contact sheet that was already proposed for autogenerative-dynamics generally: run the same generation or gate-construction rule across dozens of seeds or input assignments and render a grid, so structural stability (or gate correctness across every input) is visible at a glance rather than asserted.
+\item For calculus, cross-check each rendered orthodrome or libration envelope numerically against the closed-form or simulated trajectory it is meant to depict, and fail the render (or flag it visibly) if the rendered curve deviates from the computed one beyond a stated tolerance, again converting illustration into a check.
+\item For cliodynamics and alphabet, where the geometry is acknowledged as schematic, add an explicit visual marker (a border style, a caption convention) distinguishing "measured" scenes from "schematic" scenes across the whole suite, so a reader encountering the gallery cannot mistake one for the other.
+\end{itemize}
+
+\subsection{Industrial Ecologies}
+
+\begin{itemize}[leftmargin=1.5em]
+\item The current sidecars are single-snapshot. Extending each simulator to output a short time series (a startup transient, steady state, and a perturbation such as a contamination spike or a supply interruption) would let the gallery show, or at least log, how a facility responds rather than only its nominal operating point.
+\item Apply the seed-sweep idea from autogenerative-dynamics here as well: rerun each facility across seeds that vary input quality, staffing, or contamination rate, and aggregate the resulting unresolved-loss figures into a comparison table across all eight facility types, which would turn the suite into a genuine comparative study of where accounting-frame losses concentrate by industry.
+\item Add a ninth, integrative scene that draws directly on the material/water/energy sidecars of the other eight and renders them as a single cross-facility flow diagram, making explicit any place where one facility's waste stream is a plausible input to another (the ecological-cycles and recycling-depot pairing is the obvious first candidate).
+\item Extend the gallery's captioning to surface the sidecar's unresolved-loss figure directly next to each image, since that number, not the render, is the actual finding.
+\end{itemize}
+
+\section{Toward a Render Ledger}
+
+The debugging history recorded across all three suites, taken together, argues for a piece of infrastructure that does not yet exist: a render ledger that records, for every scene, the git commit of the script that produced it, the parameters (seed, resolution, engine) used, the JSON sidecar it emitted, and whether the render passed or failed its own admissibility checks (frame containment, occlusion checks, numerical cross-check against a source simulation where one exists). This is a small, direct application of the repair-warrant and provenance apparatus already developed elsewhere in the corpus (the Attestal provenance demonstration and entheai's repair ledger are the closest existing analogues) to a domain, visualization, that has so far been treated as separate from that apparatus.
+
+Concretely, a render ledger entry would look like a JSON or SQLite row keyed by scene name and commit hash, containing the sidecar metrics, the pass/fail status of each mechanical check, and a pointer to the exact \texttt{.blend} file, so that "this render is stale" or "this render's claim was never actually true" become queries against the ledger rather than facts rediscovered by a human looking at a PNG and noticing the label is missing again. The existing gallery already does half of this informally, in that it groups renders by repository; formalizing the other half, the pass/fail record, is the natural next step and would generalize cleanly across Centerfuge, the repository experiments, and Industrial Ecologies without requiring any of the three to change their existing scene code.
+
+\section{Conclusion}
+
+The value the three suites have demonstrated so far has come specifically from treating a render as an evaluable claim rather than an ornament: the environment mismatches, the occluded label, and the cube standing in for a cutaway were all, in their own way, informative failures, and the fixes that mattered (exit-code discipline in the runner, JSON sidecars, mechanical grep-based verification that a claimed fix was actually present in the file) were fixes to the pipeline's capacity to fail visibly rather than fixes to any single scene. Extending that same discipline, state-driven geometry instead of illustrative geometry, seed sweeps instead of single renders, and a shared render ledger instead of an implicit one, would let Centerfuge, the repository experiment suite, and Industrial Ecologies converge on a single, corpus-wide instrument: headless rendering as a repeatable admissibility check on whatever spatial or causal claim a project has made, rather than a picture attached to it afterward.
+
+\end{document}

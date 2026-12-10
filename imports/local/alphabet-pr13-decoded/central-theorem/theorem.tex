@@ -1,0 +1,482 @@
+\documentclass[11pt]{article}
+
+% LuaLaTeX-specific font handling
+\usepackage{fontspec}
+\usepackage{unicode-math}
+\setmainfont{Latin Modern Roman}
+\setmathfont{Latin Modern Math}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{setspace}
+\setstretch{1.15}
+
+\usepackage{amsmath, amssymb, amsthm, mathtools}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue}
+
+% Theorem environments with locator anchors
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{claim}[theorem]{Claim}
+
+\newcommand{\histories}{\mathcal{H}}
+\newcommand{\valuation}{V}
+\newcommand{\worlds}{W}
+\newcommand{\acts}{\mathcal{A}}
+\newcommand{\obs}{\mathcal{O}}
+\newcommand{\admissible}{\mathrm{Adm}}
+\newcommand{\manifold}{\mathcal{M}}
+
+\title{\textbf{The Central Theorem (Epistemic Overlap):}\\
+A Consolidated Monograph of Admissible Continuation,\\
+Local-to-Global Gluing, and Unenforced Visibility}
+\author{the constellation}
+\date{W1 · branch \texttt{central-theorem} · one source, three views}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This monograph consolidates the theorem cores of three corpus papers —
+\emph{Admissible Histories}, \emph{Never-Predict-Noise}, and
+\emph{Against Indiscriminate Visibility} (RSVP) — into a single numbered
+claim set bridged by the Central Theorem of \textbf{Epistemic Overlap}
+(CT-000): a deterministic policy can guarantee an admissible global action
+if and only if all worlds epistemically indistinguishable under its
+observations share a common admissible action. Pillar~I fixes what
+\emph{admissible} means (continuation of attested history, independent of
+valuation); Pillar~II fixes when \emph{local admissibility glues to global}
+validity (sheaf coherence; curvature accumulation is its failure mode);
+Pillar~III fixes why \emph{visible state without enforcement} cannot carry
+the guarantee (the No-Go for Safe Virality and its renormalization form).
+Each claim carries a stable locator (CT-000 through CT-016) referenced by
+the Lean view (\texttt{8b-is/claimshift}), the operational Rust view
+(\texttt{8b-is/8b-is-engine}), and the decision-core mapping
+(\texttt{8b-is/8b-kit}). See \texttt{SPEC.md} for the canonical registry,
+manifest discipline, and status.
+\end{abstract}
+
+% =====================================================================
+\section{The Central Theorem (Epistemic Overlap)}
+%% CT-000
+
+\begin{definition}[Admissible-action structure]
+Let $\worlds$ be a set of worlds (joint configurations of the system), let
+$\obs$ be a set of observations, and let
+\[
+  O : \worlds \to \obs,
+  \qquad
+  \admissible : \worlds \to \mathcal{P}(\acts)
+\]
+be the \emph{available observation map} and the \emph{admissible-action
+map}. An action $a$ is admissible in world $w$ ($a \in \admissible(w)$)
+iff $a$ is a \emph{continuation of the attested history} of $w$:
+admissibility is structural, fixed by the history the agent has attested
+(CT-001, CT-002, CT-003), and read from the minimal decision-relevant
+prefix (CT-015), not from any valuation of the outcome.
+\end{definition}
+
+\begin{definition}[Policy]
+A \emph{policy} is a deterministic choice function
+$\pi : \obs \to \acts$. Policy $\pi$ is \emph{admissible in world} $w$
+iff $\pi(O(w)) \in \admissible(w)$; it \emph{guarantees an admissible
+global action} iff it is admissible in every $w \in \worlds$.
+\end{definition}
+
+\begin{theorem}[Epistemic Overlap — CT-000]
+Assume every observation class carries at least one admissible action:
+\[
+  \forall o \in \obs.\ \exists a \in \acts.\ a \in \bigcap_{w \,:\, O(w)=o}
+  \admissible(w).
+  \tag{$\mathsf{C}$}
+\]
+Then:
+\begin{enumerate}
+  \item[(⇒)] There exists a policy $\pi$ that guarantees an admissible
+    global action.
+  \item[(⇐)] If a policy $\pi$ guarantees an admissible global action,
+    then all epistemically indistinguishable worlds share a common
+    admissible action: for every $w, w' \in \worlds$ with
+    $O(w) = O(w')$,
+    \[
+      \admissible(w) \cap \admissible(w') \neq \varnothing,
+    \]
+    and in fact $\pi(O(w))$ is such a common element.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+$(\Rightarrow)$ Define $\pi(o)$ to be any element of the (nonempty by
+($\mathsf{C}$)) set $\bigcap_{w:\,O(w)=o} \admissible(w)$ — decidable
+finite choice, no axiom of choice needed when $\acts$ is finite. For any
+world $w$ with $o = O(w)$, $\pi(o) \in \admissible(w)$ by construction.
+\hfill$\square$
+\end{proof}
+
+\begin{proof}[Proof of (⇐)]
+Suppose $\pi$ is admissible in every world and let $O(w) = O(w')$. Then
+\[
+  \pi(O(w)) \in \admissible(w)
+  \quad\text{and}\quad
+  \pi(O(w)) = \pi(O(w')) \in \admissible(w'),
+\]
+so $\pi(O(w)) \in \admissible(w) \cap \admissible(w')$.
+\hfill$\square$
+\end{proof}
+
+\begin{corollary}[No-Safe-Action — CT-000$^+$]
+If some observation class blurs an admissibility-relevant distinction —
+there exist $w, w' \in \worlds$ with $O(w) = O(w')$ and
+$\admissible(w) \cap \admissible(w') = \varnothing$ — then \emph{no}
+policy can guarantee an admissible global action.
+\end{corollary}
+
+\begin{proof}
+Contrapositive of part~(⇐): if every guaranteeing policy existed, all
+indistinguishable pairs would share a common admissible action.
+\end{proof}
+
+\begin{remark}[Pillar obligations — why this is a bridge and not a restatement]
+The theorem is vacuous without the pillars. CT-001/CT-003 make
+``admissible'' well-defined as history-continuation, independent of
+valuation; CT-008/CT-009 characterize \emph{where} indistinguishability
+classes live and how locally admissible steps fail to glue (sheaf
+coherence vs.\ curvature accumulation); CT-010/CT-011 say that widening
+the observation map — exposing more visible state — without bounded
+enforcement (CT-016) cannot restore the guarantee. The corollary is the
+operational reading: \emph{if local observations blur state distinctions
+necessary for global validity, no safe action can be guaranteed.}
+\end{remark}
+
+% =====================================================================
+\section{Pillar I — Admissible Histories}
+%% CT-001 · CT-002 · CT-003 · CT-004 · CT-005
+% Source: Admissible Histories.tex (Flyxion), §2–§5.
+
+Let a \emph{history} be a finite sequence
+$h = (x_0, x_1, \dots, x_T)$ of neural/system states, with $x_0$ at
+onset and $x_T$ at expression. Let $\pi_h : h \mapsto a \in \acts$ be
+the induced action. Let $\histories$ be the set of histories dynamically
+permitted by the system's architecture — determined entirely by intrinsic
+factors (connectivity, dynamics, inputs), with no reference to reward.
+Let $\valuation : \histories \to \mathbb{R}$ be a valuation imposed from
+outside (task alignment).
+
+\begin{claim}[Admissibility–valuation independence — CT-001]
+Membership in $\histories$ is invariant under changes in
+$\valuation$: $h \in \histories$ regardless of the sign or magnitude of
+$\valuation(h)$. A history does not become inadmissible by virtue of being
+unrewarded.
+\end{claim}
+
+\noindent\emph{Source:} \texttt{Admissible Histories.tex} §3 (``From Prefix
+to Fate''). \emph{Engine witness:} the keeper's admission rules reference
+only attested continuation — no valuation term exists in the kernel.
+
+\begin{claim}[Prefix-closure — CT-002]
+$\histories$ is closed under taking initial segments:
+\[
+  h = (x_0, \dots, x_T) \in \histories
+  \ \Longrightarrow\
+  h_{\le t} = (x_0, \dots, x_t) \in \histories
+  \quad \forall\, 0 \le t \le T.
+\]
+If a complete trajectory is possible, every stage along it is possible.
+\end{claim}
+
+\begin{claim}[Commitment collapse: unique continuation — CT-003]
+Suppose a history $h$ is uniquely determined by its prefix $h_{\le t}$ —
+every extension of $h_{\le t}$ consistent with the dynamics equals $h$
+past $t$. Then any extension $h'$ of $h_{\le t}$ that differs from $h$ on
+$[t{+}1, T]$ is not in $\histories$:
+\[
+  h' \ne h \text{ on } [t{+}1,T]
+  \ \Longrightarrow\
+  h' \notin \histories.
+\]
+The prefix $h_{\le t}$ is a \emph{commitment}: it selects a single branch.
+\end{claim}
+
+\noindent\emph{Source:} \texttt{Admissible Histories.tex} §2 (``The
+Temporal Collapse''). \emph{Specimen:} claimshift Lean T1
+(global admissibility) at caricature level. \emph{Engine witness:} tick
+monotonicity plus attestation continuity in the keeper; replays are
+refused durable.
+
+\begin{claim}[Structural inevitability of disfavored admissible
+histories — CT-004]
+Under sparse connectivity, competitive dynamics (lateral inhibition), and
+incremental reward-modulated learning
+$w_{ij}(t{+}1) = w_{ij}(t) + \eta\, r(t)\, \Delta_{ij}(t)$ that attenuates
+but does not zero out weights, any sufficiently complex system retains
+latent trajectories that are admissible but disfavored. The execution of
+such a trajectory (an \emph{incongruent} outcome) is a structural
+byproduct, not an implementation flaw: error is the execution of an
+admissible history.
+\end{claim}
+
+\noindent\emph{Source:} \texttt{Admissible Histories.tex} §4.
+\emph{Status:} qualitative argument; a formal version needs the
+weight-space geometry (open; out of scope for the Lean core).
+
+\begin{theorem}[Pruning intervention — CT-005]
+Let $D$ be a detection functional on prefixes,
+$D : h_{\le t} \mapsto \{0,1\}$, and define the pruned set
+\[
+  \histories' \;=\; \{\, h \in \histories \mid D(h_{\le t}) = 0 \,\}.
+\]
+Let $\mathrm{Acc}(\mathcal{S}) =
+\frac{|\{h \in \mathcal{S} \mid \valuation(h) > 0\}|}{|\mathcal{S}|}$.
+If $D$ preferentially identifies prefixes of negative-valuation histories
+— i.e.\ the pruning reduces the set of unrewarded completions proportionally
+more than the rewarded ones — then
+\[
+  \mathrm{Acc}(\histories') \;>\; \mathrm{Acc}(\histories).
+\]
+The intervention acts on the \emph{continuation} of a history: it excludes
+futures rather than repairing computation.
+\end{theorem}
+
+\noindent\emph{Source:} \texttt{Admissible Histories.tex} §5 (``The
+Intervention Proof''). \emph{Engine witness (instance):} the refusal path —
+a refused event is excluded from the material fold while the refusal itself
+is recorded (never patched, never erased).
+
+% =====================================================================
+\section{Pillar II — Local-to-Global Geometry}
+%% CT-006 · CT-007 · CT-008 · CT-009
+% Source: Never-Predict-Noise.tex (MAGI / No-Noise Prediction Criterion).
+
+Let $M \subset \mathbb{R}^n$ be a smooth $d$-dimensional embedded
+submanifold, the semantic manifold.
+
+\begin{theorem}[Tangent–normal decomposition — CT-006]
+For every $x \in M$,
+\[
+  \mathbb{R}^n \;=\; T_x M \,\oplus\, N_x M
+\]
+orthogonally, where $T_x M = \mathrm{span}\{\partial_1 i(x), \dots,
+\partial_d i(x)\}$ and $N_x M = (T_x M)^\perp$. An admissible update is
+one with vanishing $N_x M$-component; a nonzero normal component is an
+\emph{inadmissible transformation}. Consequence (No-Noise Prediction
+Criterion): generative updates must carry zero normal component for
+semantic coherence.
+\end{theorem}
+
+\begin{theorem}[Off-manifold catastrophe — CT-007]
+Let $M$ be a $d$-manifold. Any $C^1$ generator $G$ that learns a mapping
+with nonzero normal component on a set of positive measure produces
+outputs whose support has Hausdorff dimension $> d$:
+\[
+  \text{normal component} \ne 0 \text{ on a positive-measure set}
+  \ \Longrightarrow\
+  \dim_H(\mathrm{supp}\, G) > d.
+\]
+Hallucination is formalized as dimensionality explosion.
+\end{theorem}
+
+\begin{theorem}[Sheaf coherence; JiT = tangent-flow approximation — CT-008]
+Local charts $\phi_i : U_i \subset M \to \mathbb{R}^d$ are stitched with
+\emph{sheaf-like coherence} on overlaps:
+\[
+  \phi_i(x) = \phi_j(x) \qquad \forall\, x \in U_i \cap U_j.
+\]
+A Transformer layer implementing JiT performs the approximate
+tangent-flow update
+\[
+  x_{t+1} \;=\; x_t - \eta\, \Pi_{T_{x_t} M}\, \nabla \mathcal{L}(x_t),
+\]
+where $\Pi_{T_{x_t} M}$ is the orthogonal projector to the tangent space.
+The model is a manifold atlas; self-attention enforces the gluing.
+\end{theorem}
+
+\noindent\emph{Specimen:} claimshift Lean T2 (fiber non-interference)
+covers the non-interference side of the gluing at specimen level.
+
+\begin{claim}[Curvature accumulation: locally admissible, globally off —
+CT-009]
+A trajectory may remain locally tangent at every step — each individual
+update is semantically admissible — yet accumulate curvature error over
+long horizons, so the \emph{integrated} trajectory diverges globally from
+the manifold region supporting coherent interpretation. Local
+admissibility does not glue to global validity without the coherence of
+CT-008; this is the geometric content of the ``if'' direction of CT-000.
+\end{claim}
+
+% =====================================================================
+\section{Pillar III — The No-Go for Unenforced Visibility}
+%% CT-010 · CT-011 · CT-012 · CT-013 · CT-014
+% Source: Against_Indiscriminate_Visibility.tex (RSVP framework).
+
+Let $\Phi(x,t)$, $\mathbf{v}(x,t)$, $S(x,t)$ be the visibility,
+interpretive-flow, and reputational-entropy fields over a manifold
+$\manifold$, with bounded protective capacity
+$0 < P(x,t) \le P_{\max} < \infty$. \emph{Safe operation} is
+$S(x,t) \le P(x,t)$ for all $x,t$; \emph{virality} is the regime
+$\int_{\manifold} \Phi\, dx \to \infty$.
+
+\begin{enumerate}[label=\textbf{A\arabic*.}]
+  \item \emph{(Entropy Production)}
+    $\dfrac{\partial S}{\partial t} \ge \alpha\,|\mathbf{v}|^2 - \beta\,\mathcal{C}$,
+    $\alpha > 0$.
+  \item \emph{(Flow Coupling)}
+    $|\mathbf{v}| \ge c_1\,|\nabla \Phi|$.
+  \item \emph{(Nonzero Interaction Density)}
+    $\displaystyle\int_{\manifold} |\nabla\Phi|^2\, dx \to \infty$
+    as $\Phi \to \infty$.
+  \item \emph{(Bounded Correction)}
+    $\mathcal{C}(x,t) \le C_{\max} < \infty$.
+\end{enumerate}
+
+\begin{theorem}[No-Go for Safe Virality — CT-010]
+Under A1--A4, there exists no trajectory for which visibility diverges
+while maintaining safe operation:
+\[
+  \Phi \to \infty
+  \ \Longrightarrow\
+  \exists\, (x,t) \text{ such that } S(x,t) > P(x,t).
+\]
+\end{theorem}
+
+\begin{proof}[Proof (compressed)]
+From A2, $|\mathbf{v}|^2 \ge c_1^2 |\nabla \Phi|^2$. Substituting into A1
+and integrating over $\manifold$:
+\[
+  \frac{d}{dt}\int_{\manifold} S\, dx
+  \;\ge\;
+  \alpha c_1^2 \int_{\manifold} |\nabla\Phi|^2\, dx
+  \;-\;
+  \beta C_{\max}\,|\manifold|.
+\]
+By A3 the first term diverges as $\Phi \to \infty$, while
+$P(x,t) \le P_{\max}$ by assumption; hence
+$\int_{\manifold} S\, dx \to \infty$ and some point violates
+$S \le P$. \hfill$\square$
+\end{proof}
+
+\begin{corollary}[Finite Safe Envelope — CT-011]
+For any bounded $P$, there exists a finite upper bound $\Phi_c$ such that
+stability requires $\Phi < \Phi_c$.
+\end{corollary}
+
+\begin{corollary}[Superlinear Risk Growth; Inevitability of Distortion —
+CT-012]
+Risk grows faster than visibility: $\frac{dR}{d\Phi}$ increases as
+$\Phi$ increases. No amount of correctness or moral alignment alters
+$\frac{dS}{dt} > 0$ under sufficient exposure; the entropy-production
+mechanism is independent of signal quality.
+\end{corollary}
+
+\begin{theorem}[Local Stress Criterion for Semantic Stability — CT-013]
+A region $U \subset \manifold$ remains semantically stable only if the
+coherence-elastic part of the stress dominates the contradiction-pressure
+part:
+\[
+  \left| \nabla \cdot \Theta_{\phi} \right|
+  \;\ge\;
+  \left| \nabla \cdot \Theta_{S, \Phi} \right|.
+\]
+Lower protective capacity corresponds to lower effective coherence
+elasticity: fewer resources, smaller tolerable semantic stress before
+irreversible deformation.
+\end{theorem}
+
+\begin{theorem}[Renormalization Form — CT-014]
+Under increasing scale $\ell$, the renormalization flow drives the
+stability ratio to zero:
+\[
+  \ell \uparrow \ \Longrightarrow\ \kappa(\ell) \downarrow \to 0.
+\]
+Visibility is a \emph{relevant operator}: $\Delta_{\Phi} > 0$, so
+$\Phi_{\ell} \sim \ell^{\Delta_{\Phi}}$ and
+$S_{\ell} \sim \ell^{2\Delta_{\Phi}}$; the flow is irreversibly relevant.
+Stable high-visibility operation cannot be maintained across arbitrarily
+large scales. This is the local-to-global composition law: a
+configuration can be stable at one scale and structurally unable to
+remain stable under scale change.
+\end{theorem}
+
+% =====================================================================
+\section{Minimal History and Commit Enforcement}
+%% CT-015 · CT-016
+
+\begin{claim}[Minimal-history premise — CT-015]
+The admissibility decision for a world reads only the \emph{minimal
+decision-relevant prefix} — last attested state, last tick, and the
+monotone ledger position — not the full history. By CT-002/CT-003,
+admissibility is a prefix property; retaining anything beyond the
+decision-relevant prefix is inert weight.
+\end{claim}
+
+\begin{claim}[Commit enforcement vs.\ visible state — CT-016]
+Exposing visible state alone (broadcasting the field) is insufficient to
+guarantee safe operation (CT-010, CT-011). Enforcement requires explicit
+\emph{commitments}: every adjudication — admission \emph{and} refusal —
+owns a monotone ledger position; refusals are durable, never patched,
+never erased; the fold re-runs over the log on restart,
+$\mathrm{fold}(\mathrm{seed}, H) = M$ across restarts. The world's
+position, not the client's claimed number, is the committed record;
+keeping the two distinct makes client drift detectable.
+\end{claim}
+
+% =====================================================================
+\section{Instantiations (witness table)}
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{2.1cm}p{5.2cm}p{4.2cm}p{3.6cm}@{}}
+\toprule
+Locator & Lean witness (\texttt{8b-is/claimshift}) &
+Rust witness (\texttt{8b-is/8b-is-engine}) & Status \\
+\midrule
+CT-000 & — & \texttt{crates/admissibility} (W2b) & open \\
+CT-001 & open (W2a) & \texttt{world-core::fold} (no valuation term) & proven-tex \\
+CT-002 & open (W2a) & — & proven-tex \\
+CT-003 & T1 global admissibility (frozen specimen) & tick monotonicity + attestation continuity & proven-tex \\
+CT-004 & — & — & open \\
+CT-005 & — & refusal path; \texttt{replays\_are\_refused\_not\_patched} & proven-tex \\
+CT-008 & T2 fiber non-interference (frozen specimen) & — & proven-tex \\
+CT-015 & open (W2a) & \texttt{Keeper} operative state (last attested needs + last tick + seq) & implemented-rust \\
+CT-016 & — & \texttt{AppliedEntry \{in, seq, out, tick\}}; \texttt{ledger\_append}; \texttt{a\_refusal\_is\_a\_committed\_record}, \texttt{the\_world\_survives\_restart} & implemented-rust \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent\emph{Decision-core mapping (W3):} \texttt{8b-is/8b-kit}
+\texttt{core/src/phoenix.rs} (STORE / REINFORCE / TEMPORARY / DROP verdicts,
+duplicate$\,\Rightarrow\,$DROP — ``repetition is poison'') and
+\texttt{mem16.rs} (VERIFY / COLLAPSE admissible only after Verify) are
+\emph{adjacent}: the same gate shape over the memory-wave domain, not
+instances of CT-000. Mapped in \texttt{docs/ADMISSIBILITY.md}, no code.
+
+% =====================================================================
+\section*{Locator index}
+
+\begin{center}
+\small
+CT-000 Epistemic Overlap (bridge) ·
+CT-001 admissibility–valuation independence ·
+CT-002 prefix-closure ·
+CT-003 commitment collapse ·
+CT-004 structural inevitability ·
+CT-005 pruning intervention ·
+CT-006 tangent–normal decomposition ·
+CT-007 off-manifold catastrophe ·
+CT-008 sheaf coherence / JiT ·
+CT-009 curvature accumulation ·
+CT-010 No-Go for Safe Virality ·
+CT-011 finite safe envelope ·
+CT-012 superlinear risk / distortion ·
+CT-013 local stress criterion ·
+CT-014 renormalization form ·
+CT-015 minimal-history premise ·
+CT-016 commit enforcement vs.\ visible state.
+
+\emph{Registry, manifest discipline, and status: \texttt{SPEC.md}
+(this directory). One source, three views.}
+\end{center}
+
+\end{document}

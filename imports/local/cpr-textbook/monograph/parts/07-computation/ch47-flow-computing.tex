@@ -1,0 +1,125 @@
+% parts/07-computation/ch47-flow-computing.tex
+\chapter{Flow Computing}
+\label{ch:flow-computing}
+
+\epigraph{%
+  Computation is not a sequence of operations.
+  It is a flow through admissibility space.%
+}{---}
+
+
+\begin{phenonote}
+Computation is often thought of as following explicit
+rules. But much of what computing systems do is better
+described as following gradients --- moving in the
+direction that reduces some measure of wrongness.
+The rules are implicit in the landscape, not stated
+in advance. This changes what it means for a computation
+to be correct, and what it means for it to fail.
+\end{phenonote}
+
+\noindent
+Flow computing models computational processes as continuous trajectories
+through an admissibility field on computation state space. \parencite{sipser2012introduction}
+Correctness is admissibility throughout; composition is the
+Nagumo-compatible concatenation of flows.
+
+\section{Computation as Admissible Flow}
+\label{sec:computation-admissible-flow}
+
+\begin{definition}[Computation State Space]
+\label{def:computation-state-space}
+The \keyterm{computation state space} $\mathcal{X}_{\rm comp}$
+is the Cartesian product of program state (variables, heap, stack)
+with meta-state (program counter, resource usage, time).
+An \keyterm{admissibility field} $\mathcal{A}_{\rm comp} \subseteq \mathcal{X}_{\rm comp}$
+encodes the type system, memory bounds, and resource constraints.
+\end{definition}
+
+\begin{theorem}[Pipeline Composition]
+\label{thm:pipeline-composition}
+Let $\phi_1: A \to B$ and $\phi_2: B \to C$ be computational transformations
+with admissibility fields $\mathcal{A}_1$ and $\mathcal{A}_2$.
+They compose correctly iff:
+\[
+  \phi_1(\mathcal{A}_1 \cap \pi_A^{-1}(A)) \subseteq \mathcal{A}_2.
+\]
+Under correct composition, the composed flow $\phi_2 \circ \phi_1$
+is admissibility-preserving and (for non-degenerate $\phi_i$)
+the composed reachability satisfies:
+\[
+  \mathcal{V}_R(\phi_2(\phi_1(x)), T) \ge \mathcal{V}_R(x, T).
+\]
+\end{theorem}
+
+\begin{proof}
+Compatibility of admissibility fields ensures that the image of the first stage
+lies within the admissible input domain of the second stage.
+The reachability bound follows from two applications of
+the Reachability Expansion Theorem (\thmref{thm:reachability-expansion}):
+each composition step is admissibility-preserving and measure-non-decreasing,
+so the composed flow expands reachability. \qed
+\end{proof}
+
+\begin{insight}[Type Systems as Admissibility Fields]
+In a strongly typed language, the type system is the computational admissibility field:
+it forbids operations that would exit the admissible region
+(type errors, buffer overflows, null pointer dereferences).
+A type-correct program is an admissibility-preserving trajectory.
+Type inference is constraint-guided inference (\chref{ch:constraint-inference})
+on the computation state manifold:
+it finds the belief trajectory (type assignment) that stays within the admissible type region
+while satisfying the constraints imposed by the program.
+\end{insight}
+
+\section{Monad Composition as Repair}
+\label{sec:monad-composition}
+
+\begin{proposition}[Monadic Repair]
+\label{prop:monadic-repair}
+The Maybe monad in functional programming is a repair operator:
+$\texttt{Maybe}(x) = \texttt{Just}(x)$ if $x \in \mathcal{A}$,
+$\texttt{Nothing}$ if $x \notin \mathcal{A}$.
+Monadic bind $\texttt{>>=}$ composes admissibility-checked computations:
+failure propagates (the $\texttt{Nothing}$ state is absorbing),
+success produces the next admissible state.
+\end{proposition}
+
+\begin{proof}
+$\texttt{Nothing} \texttt{>>=} f = \texttt{Nothing}$:
+once admissibility is violated, the computation halts.
+$\texttt{Just}(x) \texttt{>>=} f = f(x)$:
+admissible states proceed.
+This is exactly admissibility preservation:
+$\repair(x) = \texttt{Maybe}(x)$
+maps inadmissible states to an absorbing sink rather than propagating errors. \qed
+\end{proof}
+
+\section*{Exercises}
+
+\begin{enumerate}[label=\textbf{47.\arabic*.}, leftmargin=3em]
+
+\item
+Model a C++ program with manual memory management
+as a flow on a computation state space where
+the admissibility field includes the condition ``no memory leaks.''
+Identify the repair operators (destructors, RAII).
+
+\item
+Show that the IO monad in Haskell separates the computation
+admissibility field (pure functional) from the effect field (IO).
+How does this separation improve the reconstruction of program behaviour?
+
+\item
+A distributed system with Byzantine faults has
+admissibility field $\mathcal{A}_{\rm byz}$: all valid states excluding fault states.
+Apply \thmref{thm:pipeline-composition} to derive conditions
+under which a $f$-fault-tolerant composition of $n$ nodes is admissibility-preserving.
+
+\item
+Prove that lazy evaluation (in Haskell) is equivalent to
+deferring admissibility checking to the point of forced evaluation.
+Give an example where this deferred checking detects an error
+earlier than eager evaluation would.
+
+\end{enumerate}

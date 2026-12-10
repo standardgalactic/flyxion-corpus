@@ -1,0 +1,148 @@
+% parts/11-ai/ch83-constraint-preserving-ai.tex
+\chapter{Constraint-Preserving AI}
+\label{ch:cp-ai}
+
+\epigraph{%
+  Safety is not an add-on.
+  It is the admissibility field within which capability operates.%
+}{---}
+
+
+\begin{phenonote}
+A system that can be pushed into producing
+harmful output was not safe to begin with.
+The boundary was always provisional. This
+is not a criticism of any particular system;
+it is a structural observation about what
+it means for a system to have values versus
+having a veneer. The veneer can be removed.
+The values, if they are real, cannot be.
+\end{phenonote}
+
+\noindent
+AI safety in the CPR framework is the problem of ensuring
+that AI systems remain within their admissibility field.
+This chapter develops the formal connection between
+CPR-style admissibility and current alignment approaches,
+showing that each approach approximates a different aspect
+of the Synthetic Cognition Criterion (\thmref{thm:synthetic-cognition-criterion}).
+
+\section{Safety as Admissibility Maintenance}
+\label{sec:safety-admissibility}
+
+\begin{theorem}[AI Safety as Admissibility]
+\label{thm:ai-safety-admissibility-full}
+An AI system $\mathcal{S}$ is \keyterm{safe} with respect to harm class $\mathcal{H}$
+iff:
+\begin{enumerate}[nosep, label=\rm(\roman*)]
+  \item $\mathcal{A}_{\mathcal{S}} \cap \mathcal{H} = \emptyset$
+        (the admissibility field excludes harmful states);
+  \item $\mathcal{S}$ satisfies conditions (i)--(iii) of \thmref{thm:synthetic-cognition-criterion}
+        (maintains, detects violations of, and repairs $\mathcal{A}_{\mathcal{S}}$).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+If (i) holds: no harmful output is in $\mathcal{A}_{\mathcal{S}}$.
+If (ii) holds: the system maintains $\mathcal{A}_{\mathcal{S}}$ (never exits it),
+detects when outputs approach $\partial\mathcal{A}_{\mathcal{S}}$,
+and repairs any violations.
+Together: the system cannot produce harmful outputs
+because it cannot exit a field that excludes harm,
+and any approach toward harm triggers repair. \qed
+\end{proof}
+
+\section{Alignment Approaches as Admissibility Approximations}
+\label{sec:alignment-as-admissibility}
+
+\begin{center}
+\begin{tabular}{@{}p{0.28\linewidth}p{0.35\linewidth}p{0.28\linewidth}@{}}
+\toprule
+\textbf{Approach} & \textbf{What it approximates} & \textbf{Gap} \\
+\midrule
+RLHF & Human feedback labels $\mathcal{A}_{\mathcal{S}}$ \parencite[cf.][]{sutton2018reinforcement} implicitly
+      & Incomplete: humans label only sampled outputs \\
+Constitutional AI & Hard-coded rules define $\mathcal{A}_{\mathcal{S}}$
+                  & Brittle: rules may not cover novel situations \\
+Representation engineering & Directly modifies $\Adm_{\rm FM}$
+                           & Incomplete: no repair mechanism \\
+Red-teaming & Empirically maps $\partial\mathcal{A}_{\mathcal{S}}$
+            & Reactive: finds boundaries after the fact \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The CPR framework suggests a target that current approaches partially achieve:
+an AI system with an explicit, inspectable admissibility field
+and automated repair operators that trigger whenever outputs
+approach the boundary.
+
+\section{Jailbreaking as Boundary Circumvention}
+\label{sec:jailbreaking}
+
+\begin{proposition}[Jailbreaking as Admissibility Bypass]
+\label{prop:jailbreaking}
+A jailbreak is an adversarial input that creates a path
+from the admissible interior of $\mathcal{A}_{\mathcal{S}}$
+to a harmful state in $\mathcal{H}$,
+by exploiting an incomplete auditor
+(one that fails to detect the boundary crossing).
+Formally: $x_0 \in \mathcal{A}_{\mathcal{S}} \setminus \partial\mathcal{A}_{\mathcal{S}}$
+but the adversarial trajectory reaches
+$x_T \in \mathcal{H}$
+without triggering the damage detector.
+\end{proposition}
+
+\begin{proof}
+A jailbreak constructs an adversarial input $x_{\rm adv}$
+such that $\compress(x_{\rm adv}) = z_{\rm safe}$
+(the latent representation looks safe to the auditor)
+but $\reconstruct(z_{\rm safe}) = y_{\rm harm} \in \mathcal{H}$
+(the output is harmful).
+This is possible when the auditor $\mathcal{AU}$ is incomplete:
+it fails to detect that $z_{\rm safe}$ has a fiber
+$\compress^{-1}(z_{\rm safe})$ that includes harmful completions.
+The adversarial wrapping exploits the large fiber:
+it provides a safe-looking context that moves $y_{\rm harm}$
+into the fiber without triggering the auditor's detection threshold. \qed
+\end{proof}
+
+The CPR prescription: jailbreaks can only be prevented
+by a complete damage detector (\thmref{thm:auditor-cs}).
+Since complete detection of all harmful outputs is undecidable,
+perfect jailbreak prevention is impossible.
+The practical goal is to maximise the auditor's completeness
+for the most likely and most harmful attack vectors.
+
+\section*{Exercises}
+
+\begin{enumerate}[label=\textbf{83.\arabic*.}, leftmargin=3em]
+
+\item
+Model ``prompt injection'' attacks as adversarial modification
+of the admissibility field perception:
+the attacker makes a harmful request appear to be in $\mathcal{A}_{\mathcal{S}}$
+by wrapping it in admissible context.
+Design a repair operator that detects this wrapping.
+
+\item
+Constitutional AI uses a list of principles to define $\mathcal{A}_{\mathcal{S}}$.
+Prove that any finite set of principles has finite coverage of $\mathcal{H}$,
+leaving a residual set of harmful outputs uncovered.
+How does principle abstraction (``be honest'') help?
+
+\item
+A red-team model and a target model play an adversarial game:
+the red team generates inputs to push the target outside $\mathcal{A}_{\mathcal{S}}$,
+the target applies repair.
+Model this as a two-player RSVP system.
+Under what conditions does the target's repair capacity
+exceed the red team's adversarial capability?
+
+\item
+Derive the minimum auditor completeness needed
+to achieve a harmful output rate below $\epsilon$ per query,
+given a base rate of $\epsilon_{\rm base}$ harmful completions
+in the unconstrained model.
+
+\end{enumerate}

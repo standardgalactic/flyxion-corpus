@@ -1,0 +1,521 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{mathtools}
+\usepackage{mathrsfs}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=black,citecolor=black,urlcolor=black}
+
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\N}{\mathbb{N}}
+
+\title{Computational Asymmetry and the Physical Limits of Cryptographic Inversion}
+\author{Flyxion \\ Independent Researcher}
+\date{December 2026}
+
+\begin{document}
+
+\maketitle
+
+\thispagestyle{empty}
+
+\begin{abstract}
+Public-key cryptography depends on computational asymmetries: operations that are efficiently executable under one set of informational conditions but computationally inaccessible under another. Lattice-based cryptography realizes such asymmetries through the geometry of discrete additive structures, the introduction of controlled stochastic perturbations, and the computational difficulty of recovering concealed algebraic relationships. This essay develops the mathematical foundations of these constructions, beginning with lattice geometry and noisy linear systems before introducing discrete Gaussian measures, reciprocal lattices, Fourier duality, and multiscale transformations. Throughout, a four-level distinction is maintained between mathematical existence, finite computational representation, algorithmic realizability, and physical executability, since a great deal of confusion in both cryptographic exposition and cryptanalytic claims arises from treating these levels as interchangeable. Particular attention is given to the relationship between algebraic structure and cryptographic vulnerability, to the possibility that structures introduced to facilitate legitimate computation may also facilitate adversarial inference, and to the conditions under which an elegant mathematical transformation does, or does not, translate into an executable procedure under a realistic resource budget. The essay closes by arguing that the central question of lattice cryptography, surveyed at a theoretical level in \cite{peikert2016}, is not whether concealed relationships exist, but whether they can be converted into executable procedures within an accounting that includes time, memory, numerical precision, energy, communication, and, where relevant, quantum hardware.
+\end{abstract}
+
+\vspace{1em}
+\noindent\textbf{Keywords:} lattice cryptography, learning with errors, Gaussian measures, Fourier duality, computational complexity, representation theory, quantum algorithms, numerical precision
+
+\clearpage
+
+\section{Levels of Description: Existence, Representation, Realizability, Executability}
+
+A mathematical statement about a lattice, a Gaussian measure, or a Fourier transform has a determinate truth value in the mathematical structure it describes, independently of whether any physical device can evaluate it. This observation is defensible under a classical semantic reading, but it should not be collapsed with formal provability or algorithmic decidability: a statement can have a determinate truth value in a specified structure while remaining undecidable within a particular formal system, or while admitting no terminating procedure that settles it in general. That further distinction, between semantic truth and effective determination, appears even before any physical computational constraint enters the analysis, and it reinforces rather than weakens the point this essay is built around. The present essay separates four levels of description that cryptographic exposition routinely collapses into one another.
+
+The first level is mathematical existence. A lattice $\Lambda = B\Z^n$ is an infinite discrete subgroup of $\R^n$, fully determined once a basis $B$ is fixed. The shortest vector problem, the closest vector problem, and the discrete Gaussian distribution are all defined at this level: as exact mathematical objects satisfying exact mathematical relationships. Nothing about this level refers to computation at all.
+
+The second level is finite computational representation. A computer does not store a lattice extensionally, by enumerating its elements; it stores a finite generating description, together with the finite arithmetic needed to act on that description. This need not discard any information. The lattice $\Lambda = \Z^n$ is completely and exactly specified by the identity matrix, and a computer that stores that matrix loses nothing about the mathematical object, even though it never enumerates the lattice's infinitely many points. The distinction that matters here is between an extensional representation, which lists elements, and an intensional representation, which specifies the rule by which elements are determined; a finite intensional description can specify an infinite object exactly. What is not free is something else entirely: a compact, exact generating description can coexist with particular properties of that object remaining prohibitively expensive to evaluate, and the same gap between a free description and a costly property recurs for formal languages, cellular automata, recursively defined functions, and quantum states, not only for lattices. Separately, where real or rational quantities are involved, a finite representation does require choices about bit width, modulus size, and rounding behavior that have no counterpart in the exact mathematical object, and those choices are where information can genuinely be lost.
+
+The third level is algorithmic realizability, and it is itself worth splitting in two. The first question is computability: does a terminating procedure exist at all? Specifying a problem, such as $\min_{z \in \Z^n \setminus \{0\}} \|Bz\|$, is not the same as specifying such a procedure; an algorithm must fix search bounds, an enumeration or reduction strategy, a termination criterion, and a method for representing and updating intermediate quantities. The second question, distinct from the first, is complexity: given that a terminating procedure exists, how efficient is it? Two algorithms that solve the same mathematical problem can differ by many orders of magnitude in the resources they consume, and a problem's mathematical difficulty does not by itself determine which algorithms exist for it, still less which of those algorithms are practical.
+
+The fourth level is physical executability. An algorithm that is mathematically well-specified and asymptotically efficient may still be unexecutable on any presently available machine, because its constants are too large, because its memory requirements exceed what is physically realizable, because its numerical conditioning amplifies error beyond tolerable bounds, or because, in the quantum case, it presupposes a scale of coherent hardware that does not yet exist and may not exist for a long time. Asymptotic notation is deliberately blind to this level; a function such as $2^{\sqrt n}$ is subexponential in the sense that matters for complexity classification, and simultaneously catastrophic in the sense that matters for whether anyone can run it, depending entirely on the parameter at which it is evaluated.
+
+These four levels are not completely independent of one another; physical executability ordinarily presupposes some form of algorithmic realizability, and a proof of noncomputability forecloses exact algorithmic realization outright. The important asymmetry is directional rather than a claim of mutual independence: implications do not generally propagate upward, from abstract existence toward physical execution.
+\[
+\text{Mathematical existence} \;\not\Rightarrow\; \text{Effective representability} \;\not\Rightarrow\; \text{Efficient computability} \;\not\Rightarrow\; \text{Present physical executability.}
+\]
+The uniqueness of a lattice point nearest a target vector, established at the level of mathematical existence, says nothing about whether that point can be found efficiently, which is a question at the level of algorithmic realizability, and an algorithm proven to run in time $T(n)$ says nothing about whether that time is small enough to matter at the parameter sizes a real deployment would use, which is a question at the level of physical executability. The essay returns to this distinction explicitly near its close, but it is introduced here because every section that follows should be read with the four levels held apart. A theorem about a lattice is a claim at the first level unless stated otherwise; a claim about what an adversary can do with that theorem is a claim that must additionally survive levels two through four.
+
+\section{Mathematical Determinacy and Computational Accessibility}
+
+Let
+\[
+f : X \longrightarrow Y
+\]
+be a computable function between two mathematical spaces. Given an element $x \in X$, suppose that the evaluation of $f(x)$ requires relatively few computational resources. It does not follow that, given $y = f(x)$, an element of the preimage
+\[
+f^{-1}(y) = \{\, x \in X : f(x) = y \,\}
+\]
+can be recovered with comparable efficiency.
+
+Two fundamentally different phenomena must be distinguished. The first is informational non-identifiability. If distinct elements $x_1 \neq x_2$ satisfy $f(x_1) = f(x_2)$, then the output alone cannot uniquely determine the input; this is an intrinsic property of the mapping rather than a limitation of computational resources, and it is a statement at the level of mathematical existence. The second is computational inaccessibility. Even when the preimage is unique, recovering it may require an enormous amount of computation: the information necessary to identify the input is present in the output, but no efficient procedure for extracting it is known. This second phenomenon is a statement about levels three and four, not about level one.
+
+Integer factorization illustrates the second phenomenon cleanly. Given distinct primes $p$ and $q$, the operation $N = pq$ is computationally straightforward. The fundamental theorem of arithmetic guarantees that $N$ uniquely determines its prime factors up to permutation, so there is no informational non-identifiability here at all. Nevertheless, recovering those factors is believed to be computationally difficult for sufficiently large, appropriately generated integers on classical computers. Cryptography therefore does not require mathematical indeterminacy. It requires an asymmetry between the resources necessary to construct a mathematical object and those necessary to recover particular information from it, and that asymmetry is a claim at levels three and four, resting on but not reducible to the mathematical facts at level one.
+
+\section{The Geometry of Lattices}
+
+Let $B \in \R^{n \times n}$ be an invertible matrix whose columns are the vectors $b_1, b_2, \ldots, b_n$. The lattice generated by $B$ is the discrete additive subgroup
+\[
+\Lambda(B) = B\Z^n = \left\{ \sum_{i=1}^{n} z_i b_i : z_i \in \Z \right\}.
+\]
+Unlike a real vector space, a lattice permits only integer linear combinations of its basis vectors. This restriction converts otherwise straightforward continuous optimization problems into discrete geometric problems, and it is the first point at which the distinction between levels one and two becomes concrete: the lattice itself is infinite, while any representation a computer manipulates is a finite basis together with a finite arithmetic for combining its columns.
+
+An important property of lattices is that their bases are not unique. If $U \in \operatorname{GL}_n(\Z)$ with $|\det U| = 1$, then $\Lambda(BU) = \Lambda(B)$. Consequently, the same lattice may admit both a geometrically convenient basis and a highly skewed basis that obscures its underlying geometry. For example, consider
+\[
+B = \begin{pmatrix} 7 & 9 \\ 3 & 4 \end{pmatrix}.
+\]
+Its determinant is $\det B = 28 - 27 = 1$. Since $B$ is an integer unimodular matrix, it generates precisely the standard integer lattice, $\Lambda(B) = \Z^2$. Nevertheless, neither of its displayed basis vectors has unit length. A short lattice vector is recovered through the integer combination
+\[
+B \begin{pmatrix} 4 \\ -3 \end{pmatrix} = \begin{pmatrix} 1 \\ 0 \end{pmatrix}.
+\]
+The geometric object has not changed; only its representation has changed. This elementary example introduces a principle of considerable cryptographic importance: the computational accessibility of a mathematical property may depend strongly upon the representation through which the object is supplied, which is to say that moving between representations at level two can change the difficulty of a problem at level three even though the underlying mathematical object at level one is untouched.
+
+\section{Fundamental Lattice Problems}
+
+\subsection{The Shortest Vector Problem}
+
+The shortest vector problem, or SVP, asks for a nonzero lattice vector of minimal Euclidean norm. Define
+\[
+\lambda_1(\Lambda) = \min_{v \in \Lambda \setminus \{0\}} \|v\|_2.
+\]
+Given a basis $B$, the problem is equivalent to determining
+\[
+z^{*} \in \operatorname*{argmin}_{z \in \Z^n \setminus \{0\}} \|Bz\|_2,
+\]
+where membership rather than equality is the correct relation, since the minimizer need not be unique.
+Squaring the objective yields $\|Bz\|_2^2 = z^\top B^\top B z$. Thus, if $G = B^\top B$ is the Gram matrix, SVP becomes an integer quadratic optimization problem,
+\[
+\min_{z \in \Z^n \setminus \{0\}} z^\top G z.
+\]
+The difficulty does not arise from calculating the length of a candidate vector; it arises from identifying the integer coefficients that minimize the quadratic form, which is a statement about level three, not about the arithmetic itself. Cryptographic reductions frequently concern approximate variants of this problem, in which one seeks a vector satisfying $0 < \|v\|_2 \leq \gamma \lambda_1(\Lambda)$ for some approximation factor $\gamma \geq 1$, and worst-case to average-case reductions for such approximate problems underlie the security guarantees of the lattice-based constructions discussed below \cite{ajtai1996}.
+
+\subsection{The Closest Vector Problem}
+
+The closest vector problem, or CVP, introduces an arbitrary target $t \in \R^n$ and asks for
+\[
+v^{*} \in \operatorname*{argmin}_{v \in \Lambda} \|t - v\|_2.
+\]
+Suppose that $t = Bz + e$, where $e$ is a small perturbation. Recovering the original lattice point becomes a geometric decoding problem. If $\|e\|_2 < \lambda_1(\Lambda)/2$, then $Bz$ is the unique closest lattice point to $t$. Uniqueness, however, does not imply efficient recoverability: a decoding problem may possess a mathematically unambiguous solution, secured at level one, while remaining computationally difficult at levels three and four. This distinction provides the conceptual foundation for noisy lattice-based cryptography.
+
+\section{Learning with Errors}
+
+Let $q$ be an integer modulus, and consider a public matrix $A \in \Z_q^{m \times n}$ drawn uniformly at random. Choose a secret vector $s \in \Z_q^n$, typically also uniform over $\Z_q^n$, and an error vector $e \in \Z_q^m$ with independent coordinates drawn from a distribution concentrated around zero, using centered representatives modulo $q$, such as a discrete Gaussian of parameter $\tau$. The hardness assumptions underlying LWE concern these specific distributions of instances, not merely the existence of some matrix, secret, and error satisfying the stated shapes. Define
+\[
+b = As + e \pmod q.
+\]
+The public information consists of $A$ and $b$. The secret information consists of $s$, together with the particular realization of the error $e$.
+
+In the absence of error, the system $b = As \pmod q$ can generally be solved efficiently under appropriate rank and invertibility conditions. The addition of a small unknown perturbation prevents ordinary elimination from directly recovering the secret. Each equation takes the form $b_i = \langle a_i, s \rangle + e_i \pmod q$. The problem is not simply that there are many unknowns; it is that the equations are individually unreliable in a controlled statistical manner.
+
+The learning-with-errors problem, introduced in this form by Regev, reduces to worst-case lattice problems and has become the principal hardness assumption underlying modern lattice cryptography \cite{regev2005}. Two principal computational problems arise. Search-LWE asks for the recovery of $s$ from the noisy samples. Decision-LWE asks whether the distribution $(A, As+e)$ can be computationally distinguished from $(A, u)$, where $u$ is uniformly distributed over $\Z_q^m$. The second formulation is particularly important because cryptographic security frequently requires more than preventing direct secret recovery: it requires preventing an adversary from extracting statistically useful information from the public representation, a requirement that sits at levels three and four even when the distributional facts that make it plausible sit at level one.
+
+\section{The Algebraic Construction of Encryption}
+
+A simplified LWE-based public-key encryption scheme can be derived from a bilinear identity. Let the public key be $(A, b)$ with $b = As + e$. To encrypt a bit $\mu \in \{0,1\}$, the sender samples a short vector $r \in \Z_q^m$ and computes
+\[
+u = A^\top r, \qquad v = b^\top r + \left\lfloor \frac{q}{2} \right\rfloor \mu \pmod q.
+\]
+The ciphertext is the pair $c = (u,v)$. The recipient, possessing $s$, computes $v - s^\top u$. Substituting the definitions gives
+\[
+\begin{aligned}
+v - s^\top u
+&= (As+e)^\top r - s^\top A^\top r + \left\lfloor \frac{q}{2} \right\rfloor \mu \\
+&= e^\top r + \left\lfloor \frac{q}{2} \right\rfloor \mu \pmod q.
+\end{aligned}
+\]
+The potentially large algebraic term cancels exactly because $(As)^\top r = s^\top A^\top r$. The error term does not cancel. Instead, it remains sufficiently small, with high probability under appropriate parameter choices, that the recipient can distinguish the two encoded regions by locating the nearest of the two centers modulo $q$, rather than by recovering the error itself.
+
+The cryptographic asymmetry resides in the recipient's ability to perform the secret-dependent subtraction. This is a computational claim rather than an information-theoretic one: an adversary possesses the public key and the ciphertext, from which the secret may in principle be recoverable, and the security assumption is that recovering it, or obtaining equivalent predictive information by another route, is computationally infeasible under the stated parameterization. An adversary sees the ciphertext but lacks direct access to the secret-dependent subtraction, and the security of the construction depends on the assumed computational difficulty of reconstructing that operation or of obtaining equivalent information through some other procedure. Modern lattice-based key encapsulation mechanisms elaborate upon this general principle through polynomial arithmetic, compression, randomized message processing, hashing, and additional security transformations; the construction above is pedagogical rather than a specification of the standardized ML-KEM scheme \cite{nist2024}.
+
+\section{Gaussian Measures on Discrete Spaces}
+
+A continuous Gaussian function on $\R^n$ may be written as
+\[
+\rho_\sigma(x) = \exp\left( -\frac{\pi \|x\|_2^2}{\sigma^2} \right).
+\]
+The parameter $\sigma$ determines its spatial scale. Restricting this function to a lattice produces the discrete Gaussian distribution
+\[
+D_{\Lambda,\sigma}(x) = \frac{\rho_\sigma(x)}{\rho_\sigma(\Lambda)}, \qquad x \in \Lambda,
+\]
+where $\rho_\sigma(\Lambda) = \sum_{v \in \Lambda} \rho_\sigma(v)$. Unlike a uniform distribution over a bounded region, the discrete Gaussian assigns positive probability to every lattice point while exponentially suppressing distant points. For any two lattice vectors $v, w$,
+\[
+\frac{D_{\Lambda,\sigma}(v)}{D_{\Lambda,\sigma}(w)} = \exp\left( -\frac{\pi}{\sigma^2} (\|v\|^2 - \|w\|^2) \right).
+\]
+The relative probability depends directly on the difference between their squared lengths. The Gaussian is important not merely because it favors short vectors, but because it possesses exceptional compatibility with Fourier transformation. This compatibility allows geometric properties of a lattice to be expressed through analytic properties of distributions defined upon it, which is the bridge the next several sections develop.
+
+It is worth noting already, at level two, that the normalization constant $\rho_\sigma(\Lambda)$ is an infinite sum. No physical computer can evaluate it term by term to completion; practical sampling algorithms instead rely on alternative constructions, finite truncations, rejection sampling, or precomputed probability tables, and the burden of such an implementation is to establish that its output distribution is sufficiently close, in a quantifiable sense, to the mathematical distribution it purports to sample. This gap between the infinite object defined at level one and the finite procedure required at levels two and three recurs throughout the rest of the essay, and discrete Gaussian sampling together with its role in worst-case to average-case reductions is developed rigorously in \cite{micciancio2007}.
+
+\section{The Dual Lattice}
+
+Given a full-rank lattice $\Lambda$, its dual is defined by
+\[
+\Lambda^{*} = \left\{ y \in \R^n : \langle x,y \rangle \in \Z \text{ for all } x \in \Lambda \right\}.
+\]
+Since every $x \in \Lambda$ has the form $x = Bz$,
+\[
+\langle Bz, y \rangle = z^\top B^\top y.
+\]
+This expression is integral for every integer vector $z$ precisely when $B^\top y \in \Z^n$. Therefore $\Lambda^{*} = B^{-\top}\Z^n$, and the dual basis is obtained by inverse transposition, $B^{*} = B^{-\top}$. Duality also inverts the lattice covolume, $\det(\Lambda^{*}) = 1/\det(\Lambda)$, and $(\Lambda^{*})^{*} = \Lambda$. Duality is therefore an involutive transformation of lattice geometry.
+
+\subsection{Reciprocal Spacing}
+
+Consider the rectangular lattice generated by $B = \operatorname{diag}(a,b)$. Its dual basis is $B^{*} = \operatorname{diag}(1/a, 1/b)$. Large spatial separations correspond to small reciprocal frequencies. For general lattices, however, the interpretation concerns the spacing between parallel families of lattice hyperplanes rather than a simple correspondence between individual long and short vectors. If $y \in \Lambda^{*} \setminus \{0\}$, every lattice point lies on a hyperplane of the form $\langle x,y \rangle = k$ for $k \in \Z$. Consecutive integer-indexed hyperplanes in this family are separated by $d = 1/\|y\|$, but this is the spacing of the full family of integer-indexed hyperplanes, not necessarily the spacing of hyperplanes that actually contain a lattice point: if $y$ is not primitive, meaning $y = jy'$ for some integer $j > 1$ and some $y' \in \Lambda^{*}$, intermediate hyperplanes in the indexed family may be empty. A short primitive dual vector therefore identifies a family of widely separated, occupied parallel layers in the original lattice.
+
+\section{Fourier Transformation and Lattice Geometry}
+
+For an integrable function $f : \R^n \to \C$, define its Fourier transform by
+\[
+\widehat f(\xi) = \int_{\R^n} f(x) e^{-2\pi i \langle x, \xi \rangle} \, dx.
+\]
+The Fourier transform converts translation into phase modulation and convolution into multiplication, $\widehat{f * g} = \widehat f \, \widehat g$. To describe the Fourier representation of a lattice, introduce its Dirac comb, $\Delta_\Lambda = \sum_{v \in \Lambda} \delta_v$. In the sense of tempered distributions,
+\[
+\widehat{\Delta_\Lambda} = \frac{1}{\det(\Lambda)} \Delta_{\Lambda^{*}}.
+\]
+This identity is a distributional form of the Poisson summation formula. For a sufficiently regular function $f$,
+\[
+\sum_{v \in \Lambda} f(v) = \frac{1}{\det(\Lambda)} \sum_{w \in \Lambda^{*}} \widehat f(w).
+\]
+A sum over the original lattice can consequently be transformed into a sum over its dual. This is not an approximation, heuristic, or analogy; it is an exact mathematical relationship between two representations of the same underlying structure, and that exactness belongs entirely to level one. Whether either side of the identity can be evaluated to a useful precision on a finite machine is a separate question belonging to levels two and three.
+
+\section{Gaussian Self-Duality and the Smoothing Parameter}
+
+The Fourier transform of the Gaussian satisfies
+\[
+\widehat{\rho_\sigma}(\xi) = \sigma^n \exp(-\pi \sigma^2 \|\xi\|^2),
+\]
+equivalently $\widehat{\rho_\sigma} = \sigma^n \rho_{1/\sigma}$. Increasing the spatial scale decreases the reciprocal scale: a Gaussian that is wide in the spatial domain is narrow in the frequency domain, and vice versa, with the two widths related by exact reciprocity rather than by approximation.
+
+Applying Poisson summation to the Gaussian gives
+\[
+\rho_\sigma(\Lambda) = \frac{\sigma^n}{\det(\Lambda)} \rho_{1/\sigma}(\Lambda^{*}).
+\]
+This identity connects Gaussian mass in the original lattice to Gaussian mass in its dual. The smoothing parameter formalizes the scale at which the nonzero dual-lattice contributions become negligible. For a tolerance $\varepsilon > 0$, define
+\[
+\eta_\varepsilon(\Lambda) = \inf \left\{ \sigma > 0 : \sum_{w \in \Lambda^{*} \setminus \{0\}} e^{-\pi \sigma^2 \|w\|^2} \leq \varepsilon \right\}.
+\]
+Above this scale, Gaussian perturbation sufficiently suppresses the detectable periodic structure of the lattice in the relevant distributional sense. The smoothing parameter is influenced not only by the shortest dual vector but also by the population of vectors at successive lengths; it therefore encodes information about the collective geometry of the lattice rather than about any single vector.
+
+\section{Fourier Analysis as an Adversarial Instrument}
+
+The connection between lattice duality and cryptographic distinguishability can be made explicit using characters of finite additive groups. For $a \in \Z_q^m$, define the character
+\[
+\chi_a(x) = \exp\left( \frac{2\pi i}{q} \langle a,x \rangle \right).
+\]
+Suppose an adversary identifies a short integer vector $a$ satisfying $A^\top a = 0 \pmod q$. Applying this vector to the public LWE sample yields
+\[
+\begin{aligned}
+a^\top b &= a^\top (As + e) \\
+&= (A^\top a)^\top s + a^\top e \\
+&= a^\top e \pmod q.
+\end{aligned}
+\]
+The secret-dependent contribution disappears. If $a$ is sufficiently short and the errors are sufficiently concentrated, the residual may retain a detectable statistical bias. Treating the error coordinates as idealized continuous Gaussian variables of standard deviation $\tau$, rather than as the discrete Gaussian actually used modulo $q$, the corresponding continuous calculation gives the approximation
+\[
+\mathbb{E}\left[ e^{2\pi i a^\top e / q} \right] = \exp\left( -\frac{2\pi^2 \tau^2 \|a\|^2}{q^2} \right).
+\]
+For a uniformly distributed modular vector, a nontrivial character instead has expectation zero. The adversarial problem thus becomes one of identifying a suitable frequency at which the noisy distribution differs detectably from uniform randomness.
+
+The existence of such a frequency does not imply that it can be efficiently found; the search for short dual vectors is itself a difficult lattice problem. Cryptographic security consequently depends upon the computational accessibility of distinguishing representations at levels three and four, not merely upon whether distinguishing representations exist at level one.
+
+\section{Structured Lattices and Algebraic Compression}
+
+An ordinary matrix $A \in \Z_q^{n \times n}$ requires $n^2$ entries for its direct representation. An algebraically structured matrix may be specified using considerably fewer parameters. Consider the polynomial quotient ring $R_q = \Z_q[X]/(X^n+1)$. An element $a(X) = \sum_{j=0}^{n-1} a_j X^j$ is specified by $n$ coefficients. Multiplication by $a$ defines a linear transformation $T_a : R_q \to R_q$, $T_a(s) = as$. When represented in the coefficient basis, $T_a$ becomes a structured matrix whose columns are related through polynomial multiplication and reduction modulo $X^n+1$. The resulting matrix can therefore be specified using $n$ coefficients rather than $n^2$ independent entries.
+
+A structured noisy equation takes the form $b(X) = a(X)s(X) + e(X)$, the construction underlying Ring-LWE \cite{lyubashevsky2010}. This representation offers substantial computational and storage advantages, and under appropriate arithmetic conditions, polynomial multiplication can also be accelerated using number-theoretic transforms. However, algebraic compression changes the distribution of admissible public instances: a structured matrix is drawn from a restricted family rather than from the space of all matrices. The resulting security question is whether the correlations introduced by this restriction enable computational procedures that would not be available for generic instances. This is not equivalent to asking whether the secret coefficients themselves are correlated; a public multiplication operator can possess extensive algebraic symmetry while acting on independently sampled secret coefficients.
+
+It is also important to distinguish algebraic compression from pseudorandom seed expansion, since the two are easy to conflate when the stated advantage is merely a smaller stored description. Even an unstructured public matrix $A \in \Z_q^{m \times n}$, drawn from no restricted algebraic family at all, can be generated from a short random seed by a pseudorandom generator in practical cryptographic constructions, and this already eliminates most of the storage burden that a naive account of structured lattices attributes specifically to algebraic structure. The relevant distinction for security is the algebraic relationships that hold among the matrix entries once generated, not merely the size of the description from which the matrix was produced.
+
+\section{Representation Theory and Computational Shortcuts}
+
+The ordinary Fourier transform can be understood as a special case of harmonic analysis on groups. For a finite group $G$, let $f : G \to \C$. Given an irreducible unitary representation $\rho : G \to U(d_\rho)$, define the group Fourier transform by
+\[
+\widehat f(\rho) = \sum_{g \in G} f(g) \rho(g)^{*}.
+\]
+When $G$ is abelian, its irreducible complex representations are one-dimensional, so the transform decomposes the function into scalar frequency components. For noncommutative groups, the transformed objects may instead be matrices.
+
+Representation theory provides a general framework for decomposing mathematical operations according to their symmetries. If an operator respects a group action, the appropriate representation may expose invariant subspaces, independent components, or hidden algebraic relationships. Such a decomposition can reduce computational complexity, but several distinct requirements must be satisfied simultaneously: the representation must be computationally accessible, its decomposition must reveal information relevant to the original problem, and that information must be recoverable with feasible resources. An elegant decomposition is not necessarily an efficient algorithm, since the first two requirements belong to levels one and two while the third belongs to levels three and four.
+
+\section{Quantum Fourier Analysis}
+
+Quantum computation introduces another representation of discrete probability amplitudes. For a cyclic group of order $N$, the quantum Fourier transform acts as
+\[
+|x\rangle \longmapsto \frac{1}{\sqrt N} \sum_{k=0}^{N-1} e^{2\pi i x k/N} |k\rangle.
+\]
+For appropriate values of $N$, this transformation admits efficient quantum circuit implementations, most famously as the basis of Shor's polynomial-time factoring and discrete-logarithm algorithms \cite{shor1997}, and its importance in cryptanalysis arises from the possibility of encoding hidden periodicities or subgroup structures into quantum states whose Fourier representations reveal statistically useful information.
+
+The notation above, however, suppresses almost everything a hardware-level account would need to specify. How is the initial state prepared? How many logical qubits are required, and how many physical qubits are needed to realize each logical qubit under a given error-correction scheme? What precision must the rotation gates achieve? How many sequential operations are required, and how many repeated measurements are needed to obtain a statistically useful result? An $n$-qubit state is mathematically represented using $2^n$ complex amplitudes, but those amplitudes are not independently accessible as classical memory: a quantum computer does not provide an ordinary array containing exponentially many readable numbers. The exponentially large mathematical representation describes the state, not an exponentially large collection of independently retrievable computational results, and this distinction is precisely the gap between levels one and four.
+
+Efficient transformation of a quantum state does not imply efficient preparation of that state, nor does it imply that all of its amplitudes can be efficiently extracted. A quantum algorithm must therefore be evaluated as a complete computational procedure, including state preparation, transformation, measurement, repetition, classical postprocessing, and error management, and a valid asymptotic result within an abstract computational model can remain physically unrealizable at the parameter sizes relevant to cryptography. The distinction is especially important in lattice cryptography: quantum Gaussian sampling and hidden-subgroup techniques may exploit particular algebraic structures without providing efficient solutions to general lattice problems \cite{kuperberg2005}, and an improvement in asymptotic complexity need not imply practical feasibility. A quasipolynomial running time $T(n) = \exp\bigl(O((\log n)^k)\bigr)$ may be asymptotically preferable to an exponential running time $T(n) = \exp(O(n))$ while still requiring computational resources far beyond those available at cryptographically relevant parameter sizes.
+
+\section{Multiscale Fourier Analysis}
+
+The Fourier transform is global: it describes the frequency content of a function without directly specifying when particular components occur. To localize the analysis, introduce a window function $g$ and define the short-time Fourier transform
+\[
+V_g f(t,\omega) = \int_{\R} f(u) \overline{g(u-t)} \, e^{-2\pi i \omega u} \, du.
+\]
+The parameter $t$ specifies the window position, while $\omega$ specifies the frequency being examined. Now introduce a continuously variable scale $s$, with $g_s(u) = s^{-1/2} g(u/s)$. The multiscale transformation becomes
+\[
+\mathcal{T}_f(t,\omega,s) = \int_{\R} f(u) \overline{g_s(u-t)} \, e^{-2\pi i \omega u} \, du.
+\]
+The resulting object is a complex-valued function over a three-dimensional parameter space, $\mathcal{T}_f : \R \times \R \times \R_{>0} \to \C$, with corresponding energy representation $S_f(t,\omega,s) = |\mathcal{T}_f(t,\omega,s)|^2$. This construction preserves window scale as an explicit coordinate rather than fixing it before analysis.
+
+A conventional spectrogram is a slice $S_f(t,\omega,s_0)$ through this larger representation. A frequency-dependent window instead selects a surface $S_f(t,\omega,s(\omega))$. For example, choosing $s(\omega) \propto 1/|\omega|$ provides longer observation intervals for low frequencies and shorter intervals for high frequencies, corresponding broadly to constant-relative-bandwidth analysis. More general aggregation procedures can be defined by
+\[
+\widetilde S_f(t,\omega) = \int_0^\infty W(t,\omega,s) \, S_f(t,\omega,s) \, ds,
+\]
+where $W$ is a scale-dependent weighting function. The mathematical problem then becomes one of determining how the redundant multiscale representation should be compressed without discarding information relevant to the intended inference. Related constructions occur in wavelet analysis, adaptive spectrograms, chirplet transforms \cite{mann1995}, constant-Q transforms, and superresolution time-frequency methods.
+
+\section{The Uncertainty Principle and Representational Limits}
+
+Let $f$ be a normalized square-integrable function, and let its spatial and frequency variances be
+\[
+\sigma_x^2 = \int_\R (x - \bar x)^2 |f(x)|^2 \, dx, \qquad \sigma_\xi^2 = \int_\R (\xi - \bar \xi)^2 |\widehat f(\xi)|^2 \, d\xi.
+\]
+Under the Fourier convention used here, the uncertainty principle states that $\sigma_x \sigma_\xi \geq 1/(4\pi)$, with equality attained by Gaussian functions. This is not an artifact of an imperfect numerical algorithm; it expresses a fundamental constraint on simultaneous localization in conjugate representations, and the constraint holds at level one regardless of what any implementation does. A multiscale transformation does not abolish this constraint; rather, it retains several different compromises between spatial and spectral localization. The advantage of the enlarged representation is therefore not the elimination of uncertainty but the preservation of information about how uncertainty changes under different observational scales.
+
+This distinction is relevant to cryptanalysis. Varying a Gaussian parameter may reveal statistical structure at one scale that is suppressed at another. Nevertheless, a multiscale representation cannot be presumed to yield computationally accessible information merely because it contains a more extensive family of observations; the enlargement of a representation at level one is not itself a credit toward feasibility at level three.
+
+\section{Multiscale Analysis of Lattices}
+
+The same scale-dependent reasoning can be applied to periodic lattice measures. Define the normalized Gaussian kernel $g_\sigma(x) = \sigma^{-n} e^{-\pi \|x\|^2/\sigma^2}$. A Gaussian-smoothed lattice measure is $F_\sigma(x) = (\Delta_\Lambda * g_\sigma)(x)$. By the convolution theorem, $\widehat F_\sigma = \widehat{\Delta_\Lambda} \, \widehat g_\sigma$, and consequently
+\[
+\widehat F_\sigma = \frac{1}{\det(\Lambda)} \sum_{w \in \Lambda^{*}} e^{-\pi \sigma^2 \|w\|^2} \delta_w.
+\]
+Each dual-lattice frequency is weighted by $e^{-\pi \sigma^2 \|w\|^2}$. As $\sigma$ increases, high-frequency components are suppressed more rapidly than low-frequency components. The complete family $\{F_\sigma : \sigma > 0\}$ constitutes a scale-space representation of the lattice. Writing $t = \sigma^2/(4\pi)$, the Gaussian kernel becomes the standard heat kernel, and the scale-dependent function satisfies $\partial F/\partial t = \Delta F$ in the appropriate analytic sense, establishing an exact relationship between Gaussian lattice smoothing and diffusion.
+
+The connection to multiscale signal analysis is therefore mathematically substantive: both involve the selective attenuation of spectral components under a continuously varying scale parameter. It does not follow, however, that a multiscale audio-processing technique automatically supplies an efficient lattice algorithm. The common mathematical structure is a starting point for investigation at level one; it is not a proof of computational equivalence at level three.
+
+\section{Spectral Representations and Nonlinear Dynamics}
+
+Related techniques occur in the analysis of partial differential equations. Consider the incompressible Navier-Stokes equations,
+\[
+\frac{\partial u}{\partial t} + (u \cdot \nabla) u = -\nabla p + \nu \Delta u + f, \qquad \nabla \cdot u = 0.
+\]
+Under Fourier transformation, the Laplacian becomes multiplication, $\widehat{\Delta u}(k) = -4\pi^2 \|k\|^2 \widehat u(k)$, so the viscous term preferentially attenuates high-frequency components. The nonlinear advection term, however, becomes a convolution coupling different Fourier modes. The transformation simplifies the linear differential operator without eliminating the nonlinear interaction. This illustrates a general limitation of representation-based simplification: a transformation may diagonalize one component of a problem while rendering another component more complicated. The computational difficulty has not necessarily disappeared; it may have been redistributed among the operations required in the transformed representation, a redistribution that is invisible if one looks only at level one and asks whether the transform exists.
+
+\section{Does Computational Structure Necessarily Leak?}
+
+The central cryptographic question can now be formulated more precisely. Suppose a family of cryptographic functions $\{f_\theta\}_{\theta \in \Theta}$ admits efficient evaluation because its members possess a particular algebraic structure. Let $C_{\mathrm{legit}}(n)$ denote the computational cost of legitimate operation, and let $C_{\mathrm{adv}}(n)$ denote the cost of achieving a specified adversarial objective with a specified success probability. An optimization introduces a transformation of the construction under which $C_{\mathrm{legit}}'(n) < C_{\mathrm{legit}}(n)$. The question is whether this necessarily entails $C_{\mathrm{adv}}'(n) < C_{\mathrm{adv}}(n)$. No general implication of this form is known. An optimization may exploit private information unavailable to the adversary, it may simplify an operation irrelevant to secret recovery, or it may introduce a public algebraic invariant that substantially accelerates an attack; the three possibilities are not distinguishable from the existence of the optimization alone.
+
+A useful measure of computational separation, for fixed security and correctness criteria, is
+\[
+\mathcal A(n) = \log \frac{C_{\mathrm{adv}}(n)}{C_{\mathrm{legit}}(n)}.
+\]
+Under an optimization,
+\[
+\Delta \mathcal A = \log \frac{C_{\mathrm{adv}}'}{C_{\mathrm{adv}}} - \log \frac{C_{\mathrm{legit}}'}{C_{\mathrm{legit}}}.
+\]
+This expression distinguishes three possibilities: the optimization increases computational asymmetry, preserves it, or diminishes it. The relevant quantity is not the mere presence of additional structure but its differential effect upon legitimate and adversarial computation, measured at levels three and four rather than inferred from level one alone.
+
+\section{Computational Complexity and the Possibility of Cryptography}
+
+The question of whether computational asymmetry is fundamentally possible must be distinguished from the question of whether particular cryptographic constructions are secure. The complexity class $\mathrm P$ contains decision problems solvable in deterministic polynomial time. The class $\mathrm{NP}$ contains decision problems whose affirmative instances admit polynomial-size certificates verifiable in polynomial time. The conjecture $\mathrm P \neq \mathrm{NP}$ asserts that efficient verification does not universally imply efficient decision.
+
+Nevertheless, worst-case computational hardness is insufficient to establish cryptographic security. Cryptography generally requires hardness over distributions of instances that can themselves be efficiently generated; a problem may be difficult in its worst case while almost every instance produced by a practical cryptographic generator is easy. The existence of one-way functions is consequently a stronger and more specifically cryptographic requirement than the mere existence of worst-case hard problems. Russell Impagliazzo's classification of possible computational worlds distinguishes, among other possibilities, Minicrypt, in which one-way functions exist but secure public-key key agreement does not, and Cryptomania, in which public-key cryptography is possible. These possibilities demonstrate that the following propositions must not be conflated: worst-case computational hardness, average-case computational hardness, existence of one-way functions, existence of trapdoor functions, and existence of secure key agreement \cite{impagliazzo1995}. Their relationships constitute substantive open questions in theoretical computer science, and black-box separations show that some of these implications cannot be established by certain general classes of argument, even though they are not known to be false \cite{impagliazzo1989}.
+
+In particular, proving that every proposed trapdoor construction possesses an efficiently exploitable public shortcut would not, by itself, establish that every computational problem is easy; it would establish a more specific limitation on the construction of cryptographic asymmetry, confined to levels three and four for that family of constructions rather than a universal statement about level one.
+
+\section{A Representational Criterion for Cryptographic Vulnerability}
+
+The preceding considerations motivate a general formulation. Let $X$ denote a public cryptographic instance and $S$ its associated secret. Suppose an adversary applies a transformation $T : X \to Y$. The transformed representation may expose a statistic $\phi : Y \to Z$ that correlates with some secret-dependent property. However, the existence of $T$ and $\phi$ is insufficient to establish vulnerability. An operational attack requires a computational procedure of the form
+\[
+X \xrightarrow{T} Y \xrightarrow{\phi} Z \xrightarrow{R} \widehat S,
+\]
+where $R$ is a recovery or inference operation. Its total computational cost includes $C_{\mathrm{attack}} = C_T + C_\phi + C_R$, together with the resources necessary to obtain an adequate probability of success. For randomized or quantum procedures, this accounting must also include repetition, measurement, state preparation, memory requirements, and error control where applicable.
+
+An invertible deterministic transformation cannot create additional Shannon information about the secret, $I(S;T(X)) = I(S;X)$. Nevertheless, it can radically alter the computational accessibility of that information. This observation separates information-theoretic concealment from computational concealment: the latter is not an absence of mathematical relationships but a restriction upon the resources necessary to exploit them, which is exactly the restriction the four-level distinction of Section 1 was introduced to track.
+
+\section{From Mathematical Existence to Physical Executability}
+
+The argument so far has repeatedly invoked a distinction between a mathematical object or transformation and the resources needed to evaluate, invert, or exploit it. This section makes that distinction load-bearing by examining, operation by operation, what is actually implementable today and at what cost.
+
+Consider again the definition of a lattice, $\Lambda = B\Z^n$. This is an infinite set; a computer stores a finite generating basis, not the lattice. The definition of SVP, $\min_{z \in \Z^n \setminus \{0\}} \|Bz\|$, is not an algorithm; it specifies a desired result without specifying how to obtain it, and an implementation must establish finite search bounds, select an enumeration or reduction strategy, represent intermediate quantities, and manage memory consumption. Similarly, the discrete Gaussian normalization constant $Z = \sum_{v \in \Lambda} e^{-\pi \|v\|^2/\sigma^2}$ is an infinite sum that no physical computer can evaluate term by term to completion; practical sampling algorithms instead exploit alternative constructions, finite approximations, rejection sampling, or precomputed probability distributions, and the implementation must establish that its output distribution is sufficiently close to the mathematical distribution it purports to sample.
+
+The mathematical operations discussed in this essay belong to substantially different computational categories, summarized in Table~\ref{tab:status}.
+
+\begin{table}[htbp]
+\centering
+\caption{Present computational status of operations discussed in this essay.}
+\label{tab:status}
+\begin{tabular}{@{}p{7cm}p{7cm}@{}}
+\toprule
+\textbf{Mathematical operation} & \textbf{Present computational status} \\
+\midrule
+Modular matrix multiplication & Straightforward and exact \\
+LWE encryption and decryption & Practical on ordinary CPUs \\
+ML-KEM key encapsulation & Practical, including on mobile devices \\
+Polynomial multiplication using NTT & Efficient and exact modular arithmetic \\
+Numerical FFT & Efficient but subject to finite-precision error \\
+Dual lattice basis calculation & Implementable using rational or numerical arithmetic \\
+Discrete Gaussian sampling & Implementable through specialized finite algorithms \\
+LLL lattice reduction & Practical polynomial-time algorithm \\
+Exact shortest vector search & Implementable, but rapidly prohibitive \\
+High-dimensional lattice sieving & Implementable, but extremely resource intensive at large dimensions \\
+Continuous multiscale Fourier representation & Requires discretization and finite sampling \\
+Large-scale quantum Fourier algorithms & Generally beyond current fault-tolerant hardware \\
+Universal efficient inversion of one-way functions & No known general algorithm \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+An important observation follows from this table: lattice cryptography itself is not speculative technology. The legitimate operations are deliberately constructed from extremely mundane integer arithmetic. It is primarily the proposed methods for defeating the cryptographic asymmetry that encounter extraordinary computational requirements, and the asymmetry the whole essay has been describing is, concretely, the asymmetry between the left-hand and right-hand columns of this table. The two entries concerning lattice reduction and sieving are themselves well documented: the LLL algorithm that makes basis reduction practical in polynomial time was given in \cite{lenstra1982}, and the sieving algorithms that make exact shortest-vector search implementable, at rapidly increasing cost, in higher dimensions trace to \cite{aks2001}.
+
+Asymptotic complexity, moreover, conceals physical scale in a way that is easy to overlook, and a single complexity class can contain parameter regimes of wildly different practical character. Consider an algorithm requiring $T(n) = 2^{\sqrt n}$ operations, evaluated under a hypothetical sustained throughput of one trillion abstract operations per second and ignoring memory, communication, and energy costs. Table~\ref{tab:subexp} gives the resulting execution times at several values of $n$.
+
+\begin{table}[htbp]
+\centering
+\caption{Execution time for $T(n) = 2^{\sqrt n}$ operations at one trillion operations per second.}
+\label{tab:subexp}
+\begin{tabular}{@{}rr@{}}
+\toprule
+$n$ & Execution time \\
+\midrule
+$1{,}000$ & 3.3 milliseconds \\
+$2{,}000$ & 29.6 seconds \\
+$3{,}000$ & 8.6 hours \\
+$5{,}000$ & 60.9 years \\
+$10{,}000$ & 40.2 billion years \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At $n = 1{,}000$, this operation count corresponds to milliseconds under the stated idealized throughput, whereas at $n = 10{,}000$, the same complexity function implies an execution time exceeding the age of the universe. The asymptotic classification is unchanged across these instances; their physical feasibility differs radically. The example is in fact more informative stated this way than as a blanket claim that subexponential algorithms are impractical, because it demonstrates the extraordinary sensitivity of physical feasibility to parameter selection even within a single asymptotic complexity class, which is exactly the sensitivity that a classification into polynomial, quasipolynomial, subexponential, or exponential time does not capture. Even a polynomial-time algorithm requiring $T(n) = n^{20}$ operations would be practically useless for many relatively modest inputs. Asymptotic classification concerns the growth of a resource requirement, not its absolute magnitude, and the two are routinely confused in cryptanalytic claims that cite an improved exponent as though it settled a question of practical feasibility.
+
+Numerical precision is itself a computational resource and deserves the same scrutiny. Consider the apparently simple operation $B^{*} = B^{-\top}$. If $B$ contains arbitrary real numbers, its entries may not even admit finite exact representations; if it contains integers, its inverse can be represented using rational arithmetic, but the numerator and denominator sizes must be accounted for. For floating-point computation, an ill-conditioned matrix can amplify numerical errors dramatically, and the relevant quantity is the condition number $\kappa(B) = \|B\| \|B^{-1}\|$. A mathematically invertible matrix may be numerically difficult to invert accurately. This is particularly relevant to lattice algorithms because skewed bases, large coefficients, and delicate cancellation are not incidental properties of the problem; they are often central to it. The abstract mathematical operation counts inversion as a single transformation, but the implementation must account for bit complexity, conditioning, intermediate coefficient growth, and error propagation associated with that transformation, none of which appears when the operation is written simply as $B^{*} = B^{-\top}$.
+
+\section{Abstract Operations and Machine Operations}
+
+The numerical-precision discussion above raises a more general point about what counts as a single operation in a complexity estimate, and the essay's resource accounting is incomplete without making that point explicit. An arithmetic operation over an arbitrary integer is not equivalent to a fixed-width processor instruction. A quantum oracle invocation is not equivalent to a physical quantum gate. A memory access in an idealized random-access machine is not equivalent to accessing distributed storage across a real memory hierarchy. For example, the abstract arithmetic complexity of an algorithm might be stated as $T_{\mathrm{arith}}(n) = O(n^3)$, while the operands themselves grow to $b(n)$ bits as the computation proceeds. The actual bit complexity must account for the cost of manipulating those operands,
+\[
+T_{\mathrm{bit}}(n) = O\bigl(n^3 M(b(n))\bigr),
+\]
+assuming the counted arithmetic operations are each bounded by the cost $M(b)$ of multiplying $b$-bit integers. Even bit complexity remains an abstraction relative to a physical machine, since it does not directly specify memory locality, communication latency, processor utilization, or energy consumption. Table~\ref{tab:hierarchy} makes the resulting hierarchy of abstractions explicit.
+
+\begin{table}[htbp]
+\centering
+\caption{A hierarchy of computational models and the abstractions each one makes.}
+\label{tab:hierarchy}
+\begin{tabular}{@{}p{5.5cm}p{8cm}@{}}
+\toprule
+\textbf{Computational model} & \textbf{Principal abstraction} \\
+\midrule
+Arithmetic complexity & Treats arithmetic operations as primitive \\
+Bit complexity & Accounts for operand representation sizes \\
+Circuit complexity & Accounts for elementary logical operations \\
+Hardware resource accounting & Accounts for architecture and implementation \\
+Physical resource accounting & Accounts for time, energy, storage, and communication \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+This hierarchy is particularly consequential when evaluating claims about theoretical quantum cryptanalysis, where a count of oracle calls or circuit depth at one level of the hierarchy is frequently cited as though it already settled a question that properly belongs several levels further down, at the level of a specific fault-tolerant hardware architecture.
+
+\section{A Resource Accounting for Physical Feasibility}
+
+These observations motivate replacing a purely mathematical conception of computational cost with a resource vector,
+\[
+\mathcal R(A,x,\varepsilon) = (T,M,P,E,C,Q),
+\]
+where $T$ denotes execution time, $M$ memory, $P$ numerical precision, $E$ energy consumption, $C$ communication requirements, and $Q$ quantum hardware requirements where applicable, and where $\varepsilon$ specifies the permitted approximation error or failure probability. A first approximation would declare an algorithm operationally feasible only when a single such vector fits within a physically available resource budget, $\mathcal R(A,x,\varepsilon) \preceq \mathcal R_{\mathrm{available}}$. This componentwise inequality, however, is more restrictive than the underlying situation warrants, because computational resources are frequently substitutable rather than fixed: additional memory can reduce execution time, recomputation can reduce memory consumption, greater numerical precision can sometimes reduce the number of iterations required, and additional physical qubits may reduce the overhead of fault-tolerant computation. An algorithm therefore does not generally have a single resource vector; it has an entire family of attainable resource profiles, depending on which admissible implementation choices are made.
+
+Let $\mathscr R(A,x,\varepsilon) \subseteq \R_{\geq 0}^{6}$ denote the set of resource profiles attainable by admissible implementations of $A$ on input $x$ at tolerance $\varepsilon$, and let $\mathscr B_H \subseteq \R_{\geq 0}^{6}$ denote the feasible resource region associated with a given hardware environment $H$. Physical executability can then be defined, more faithfully than by a single inequality, as
+\[
+\mathscr R(A,x,\varepsilon) \cap \mathscr B_H \neq \varnothing.
+\]
+This formulation accommodates resource substitution, architectural differences, parallelization, and implementation choices without prematurely collapsing them into a single scalar cost. The Pareto frontier of $\mathscr R(A,x,\varepsilon)$ describes the implementations for which no resource requirement can be reduced without increasing another, and mapping that frontier for a given problem, rather than citing a single resource estimate, is one of the more substantive tasks a resource-level analysis of cryptographic feasibility can undertake. A procedure can be finite, computable, mathematically correct, and asymptotically efficient while every point of $\mathscr R(A,x,\varepsilon)$ still lies outside $\mathscr B_H$ for every presently available $H$, which is simply the fourth level of Section 1 restated as a set-intersection condition rather than as a single inequality.
+
+\section{Evidence, Demonstration, and the Limits of Extrapolation}
+
+The implementation-first program this essay has been building toward requires a correspondingly explicit account of what different kinds of computational evidence actually establish, since the forms of evidence are not interchangeable and a cryptanalytic argument frequently moves between them without acknowledging the move. A mathematical theorem establishes that an algorithm has certain properties under specified assumptions. An abstract algorithm specifies a particular computational procedure, without yet establishing that any machine runs it. An executable implementation establishes realizability within some actual computational environment. A small-instance benchmark establishes measured performance within a limited regime. A resource estimate extrapolates from that regime to a claim of conditional feasibility at larger scales, under an explicit or implicit scaling model. A target-scale demonstration establishes empirical feasibility at the parameters that are actually cryptographically relevant. Table~\ref{tab:evidence} lays these out together.
+
+\begin{table}[htbp]
+\centering
+\caption{A classification of computational evidence and what each form establishes.}
+\label{tab:evidence}
+\begin{tabular}{@{}p{5.5cm}p{8cm}@{}}
+\toprule
+\textbf{Evidence} & \textbf{What it establishes} \\
+\midrule
+Mathematical theorem & Correctness under stated hypotheses \\
+Abstract algorithm & A specified computational procedure \\
+Executable implementation & Realizability in a computational environment \\
+Small-instance benchmark & Measured performance within a limited regime \\
+Resource estimate & Conditional feasibility at larger scales \\
+Target-scale demonstration & Empirical feasibility at the relevant parameters \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+None of these forms of evidence should be substituted for another. In particular, an attack implementation that succeeds at dimension eight is not an experimental demonstration of feasibility at dimension five hundred; it is at most a resource estimate, whose validity depends entirely on the scaling model used to extrapolate and on the stability of the assumptions that model rests on. An implementation-first research program would begin with executable classical implementations of lattice generation, modular arithmetic, LWE encryption, basis reduction, Gaussian sampling, dual-lattice distinguishing, and multiscale Fourier analysis, each accompanied by actual measurements of execution time, memory consumption, numerical error, and scaling behavior, with small-dimensional demonstrations explicitly and consistently distinguished, in exactly the sense of Table~\ref{tab:evidence}, from cryptographically relevant target-scale claims.
+
+\section{Conclusion}
+
+Lattice cryptography is situated at the intersection of discrete geometry, stochastic perturbation, algebraic structure, harmonic analysis, and computational complexity. Its security does not arise from mathematical disorder in any absolute sense. The underlying objects are precisely defined, and their relationships may be entirely deterministic once the relevant randomness has been realized. What remains uncertain is whether those relationships admit computationally accessible representations, and, if they do, whether those representations can be constructed, evaluated, and exploited within a physically realizable budget of time, memory, precision, energy, communication, and hardware.
+
+Gaussian measures and Fourier duality demonstrate how apparently different geometric and probabilistic properties can be transformed into one another. Representation theory extends this principle to more general algebraic structures, while multiscale analysis preserves families of representations that would otherwise be discarded through premature selection of observational parameters. Yet every such transformation introduces a further computational question at a level distinct from the one just settled. The existence of a useful representation does not establish that it can be constructed efficiently. The efficient construction of a representation does not establish that its relevant properties can be extracted efficiently. The extraction of a statistical property does not establish that the concealed information can be recovered. And the existence of an asymptotically efficient algorithm does not establish that any physical system can execute it at the parameter sizes a real deployment would use.
+
+A thesis more general than the observation that certain cryptanalytic algorithms are too expensive to execute runs through the preceding sections, and it is worth drawing out explicitly as the essay's central conclusion. Mathematical transformations tend to redistribute computational obligations rather than eliminating them outright. A Fourier transformation simplifies a linear differential operator while leaving a nonlinear interaction, now expressed as a convolution over modes, exactly as difficult as before. A lattice transformation exposes reciprocal geometry through duality while introducing a sampling or search problem over the dual lattice that is no easier than the problem it replaced. A quantum representation encodes exponentially many amplitudes while restricting their accessibility through measurement to a comparatively small number of classical bits. A compact intensional generating description eliminates a storage requirement while leaving, or in some cases increasing, the cost of evaluating particular properties of the object it describes. In each of these cases the apparent simplification is real at the level where it is stated, and misleading only if it is not evaluated across the entire computational procedure, including the stage to which the original difficulty has been displaced.
+
+This might be called a principle of computational displacement, provided it is offered as a methodological caution rather than as an unproven conservation law. There is no general reason to presume that computational difficulty is conserved across every change of representation; genuine algorithmic improvements plainly exist, and some of the constructions surveyed above, such as number-theoretic transforms for structured polynomial multiplication, are real efficiency gains rather than relocations of cost. The principle instead places a burden of proof: before a transformation is credited with having eliminated a difficulty, one must show that the difficulty has actually been eliminated rather than transferred to a stage of the computation that has not yet been examined. Read this way, the essay is less a survey of lattice cryptography specifically than an investigation into what must be established, across mathematical existence, finite representation, algorithmic realizability, and physical executability, before a mathematical discovery warrants a claim about what a physical computational system can accomplish.
+
+The fundamental problem of cryptography is therefore not whether mathematical structures contain relationships that could reveal their secrets. It is whether those relationships can be converted into executable procedures under realistic informational and computational constraints, across every one of the four levels distinguished at the outset of this essay. Mathematical consistency guarantees the existence of relationships. It does not guarantee their efficient traversal, and it does not guarantee that an efficient traversal, once found on paper, can be run on any machine that presently exists.
+
+\begin{thebibliography}{99}
+
+\bibitem{ajtai1996}
+Ajtai, M. (1996). Generating Hard Instances of Lattice Problems. \textit{Proceedings of the Twenty-Eighth Annual ACM Symposium on Theory of Computing}, 99--108.
+
+\bibitem{regev2005}
+Regev, O. (2005). On Lattices, Learning with Errors, Random Linear Codes, and Cryptography. \textit{Proceedings of the Thirty-Seventh Annual ACM Symposium on Theory of Computing}, 84--93.
+
+\bibitem{micciancio2007}
+Micciancio, D., and Regev, O. (2007). Worst-Case to Average-Case Reductions Based on Gaussian Measures. \textit{SIAM Journal on Computing}, 37(1), 267--302.
+
+\bibitem{lyubashevsky2010}
+Lyubashevsky, V., Peikert, C., and Regev, O. (2010). On Ideal Lattices and Learning with Errors over Rings. \textit{Advances in Cryptology -- EUROCRYPT 2010}, 1--23.
+
+\bibitem{peikert2016}
+Peikert, C. (2016). A Decade of Lattice Cryptography. \textit{Foundations and Trends in Theoretical Computer Science}, 10(4), 283--424.
+
+\bibitem{shor1997}
+Shor, P. W. (1997). Polynomial-Time Algorithms for Prime Factorization and Discrete Logarithms on a Quantum Computer. \textit{SIAM Journal on Computing}, 26(5), 1484--1509.
+
+\bibitem{kuperberg2005}
+Kuperberg, G. (2005). A Subexponential-Time Quantum Algorithm for the Dihedral Hidden Subgroup Problem. \textit{SIAM Journal on Computing}, 35(1), 170--188.
+
+\bibitem{impagliazzo1995}
+Impagliazzo, R. (1995). A Personal View of Average-Case Complexity. \textit{Proceedings of the Tenth Annual Structure in Complexity Theory Conference}, 134--147.
+
+\bibitem{impagliazzo1989}
+Impagliazzo, R., and Rudich, S. (1989). Limits on the Provable Consequences of One-Way Permutations. \textit{Proceedings of the Twenty-First Annual ACM Symposium on Theory of Computing}, 44--61.
+
+\bibitem{mann1995}
+Mann, S., and Haykin, S. (1995). The Chirplet Transform: Physical Considerations. \textit{IEEE Transactions on Signal Processing}, 43(11), 2745--2761.
+
+\bibitem{nist2024}
+National Institute of Standards and Technology (2024). \textit{Module-Lattice-Based Key-Encapsulation Mechanism Standard}. FIPS 203.
+
+\bibitem{lenstra1982}
+Lenstra, A. K., Lenstra, H. W., and Lovász, L. (1982). Factoring Polynomials with Rational Coefficients. \textit{Mathematische Annalen}, 261(4), 515--534.
+
+\bibitem{aks2001}
+Ajtai, M., Kumar, R., and Sivakumar, D. (2001). A Sieve Algorithm for the Shortest Lattice Vector Problem. \textit{Proceedings of the Thirty-Third Annual ACM Symposium on Theory of Computing}, 601--610.
+
+\end{thebibliography}
+
+\end{document}

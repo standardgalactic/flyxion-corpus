@@ -1,0 +1,1762 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{fontspec}
+\setmainfont{TeX Gyre Pagella}
+
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+\usepackage[
+    colorlinks=true,
+    linkcolor=black,
+    citecolor=black,
+    urlcolor=blue
+]{hyperref}
+
+\newtheorem{definition}{Definition}
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+
+\newcommand{\Main}{\mathcal{M}}
+\newcommand{\Branch}{\mathcal{B}}
+\newcommand{\Work}{\mathcal{W}}
+\newcommand{\Integrate}{\mathcal{I}}
+
+% Open verification notes.  Set \shownotesfalse to hide them all.
+\newif\ifshownotes
+\shownotestrue
+\newcommand{\needsrepo}[1]{%
+  \ifshownotes\par\smallskip\noindent
+  \textcolor{red}{[\textbf{verify:} #1]}\par\smallskip\fi}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    columns=fullflexible,
+    showstringspaces=false
+}
+
+\title{\textbf{Echo Chamber}\\
+\large Branching, Coordination, and the Topology of Collaborative Work}
+
+\author{Flyxion}
+\date{September 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Distributed version-control systems permit a repository to contain many
+simultaneous histories.  This capacity is normally understood as a
+software-engineering convenience: developers branch, work independently,
+and later merge.  In sufficiently large projects, however, branching is
+more than a convenience.  It is an organizational mechanism for limiting
+the number of interactions that must be considered at once.
+
+This paper examines that mechanism through \emph{Echo Chamber}, an
+experimental Git repository that deliberately abuses branching.  A
+generator writes 256 template pages, each to its own orphan branch, so that
+reading requires switching repository histories.  The repository describes
+itself as intentionally inconvenient, and the paper does not present the
+inconvenience as a discovery.  It offers an accounting of the construction.
+The commit graph has 262 vertices and five edges, all on the tooling branch,
+so the pages share no ancestry and have no revisions.  The functions that a
+document ordinarily obtains from its structure (order, type, successor,
+boundaries, table of contents) are each rebuilt in a layer that the
+isolation mechanism does not govern.  The one function that requires an
+object, the identity of the document as a whole, is absent.  And because
+every page is the output of a single generator, the isolation of the
+histories coexists with total coupling of their origin.
+
+The construction exposes a useful distinction.  Branching is valuable when
+it separates work whose intermediate states genuinely require independence
+before integration.  It becomes pathological when it merely classifies
+information that could coexist without interference.  The experiment
+therefore provides a small model of a much larger problem in collaborative
+engineering: how a project converts an otherwise combinatorial coordination
+problem into a hierarchy of locally manageable integration problems.  The
+Linux kernel provides a particularly clear real-world comparison.  Its
+subsystem trees, maintainers, pull requests, and eventual convergence toward
+mainline show that distributed histories are useful not because separation
+is intrinsically desirable, but because controlled separation followed by
+integration can scale where universal simultaneous coordination cannot.
+\end{abstract}
+
+
+\section{Introduction}
+
+A Git branch is easy to describe technically.  It is a movable reference
+to a commit.  Yet the practical meaning of a branch is considerably
+richer.  A branch permits one sequence of changes to proceed without
+requiring every intermediate state of that sequence to become the state
+observed by everybody else.
+
+For a small project this may appear to be merely convenient.  One
+developer repairs a parser while another modifies a user interface.
+Their work proceeds independently and is combined later.
+
+At larger scales the same operation acquires organizational significance.
+It determines which people must coordinate with which other people, over
+what objects, and at what time.
+
+This paper investigates that transition by beginning with a deliberately
+bad repository.
+
+\emph{Echo Chamber} is a Git repository in which a generator writes 256
+pages, each to its own orphan branch with an independent root commit.  To
+move from page 137 to page 138, the reader executes
+
+\begin{lstlisting}
+git switch chamber/0138
+\end{lstlisting}
+
+rather than following a hyperlink or opening another file.
+
+The repository is ridiculous by construction, and it says so.  Its README
+calls it intentionally inconvenient, and its navigation manual describes the
+disappearance of the book as a feature.  The paper therefore does not offer
+the awkwardness of the design as a discovery.  The ridiculousness is
+diagnostic instead.  Git accepts the representation without difficulty.  The
+question is not whether branching \emph{can} represent the pages.  Clearly it
+can.  The question is what property of a problem makes branching an
+appropriate representation, and what, exactly, the inappropriate
+representation leaves behind.
+
+This leads to the central claim of the paper:
+
+\begin{quote}
+Branching is useful when it reduces coordination among changing states;
+it is wasteful when it merely separates information that could coexist.
+\end{quote}
+
+That distinction connects a toy repository containing hundreds of
+unnecessary branches to some of the largest collaborative software
+projects ever constructed.
+
+The argument proceeds in two parts.  The first accounts for the repository
+itself: its measurements (Section~\ref{sec:experiment}), the fact that its
+pages are instances of a template (Section~\ref{sec:template}), and the
+places to which the structure of a document is displaced when branches
+replace files (Section~\ref{sec:displaced}).  The second part sets out why
+real branching is valuable, using the coordination arithmetic of large
+projects and the Linux kernel, and then returns to the repository to state
+precisely what its construction lacks.
+
+
+\section{The Experiment}
+\label{sec:experiment}
+
+The ordinary representation of a book is approximately
+
+\begin{lstlisting}
+book/
+    chapter-01.md
+    chapter-02.md
+    chapter-03.md
+    chapter-04.md
+\end{lstlisting}
+
+All four objects coexist.
+
+A reader can search them together, compare them, open two simultaneously,
+or traverse them without changing the state of the containing system.
+
+Echo Chamber instead constructs
+
+\begin{lstlisting}
+main
+chamber/0001
+chamber/0002
+chamber/0003
+...
+chamber/0256
+\end{lstlisting}
+
+where each chamber is created using an orphan branch.
+
+The histories therefore do not merely diverge from a common ancestor.
+They have no common commit ancestor at all.
+
+If \(B_i\) denotes chamber \(i\), then for distinct chambers
+
+\[
+\operatorname{Ancestors}(B_i)
+\cap
+\operatorname{Ancestors}(B_j)
+=
+\varnothing.
+\]
+
+The representation is stronger than necessary even by branching
+standards.  The pages do not merely occupy different versions of the
+same repository.  They occupy independent histories.
+
+The reader consequently performs navigation by mutating repository
+state:
+
+\[
+B_i \longrightarrow B_{i+1}.
+\]
+
+A hyperlink has become a checkout operation.
+
+\subsection{What the repository says about itself}
+
+The README states that the main branch contains almost nothing and that the
+material lives in 256 mutually isolated reading environments.  Its stated
+justification is a deliberate non sequitur: a branch can contain a document,
+and therefore, by an impeccable chain of reasoning, a branch should contain
+a document.  It answers the question of a table of contents with
+\texttt{git branch}, the question of search with an instruction to determine
+which universe contains the text and then enter it, and the question of
+reading several pages at once with \texttt{git worktree}, which it says
+converts reading comprehension into repository administration.  Its design
+principle is stated as an instruction: if a directory can solve the problem,
+introduce another dimension.
+
+The register is that of formal argument applied to a conclusion that does not
+follow.  Reading the repository as an error would therefore misread it.  It
+makes no claim about efficiency, and the analysis below concerns the
+structure of the construction and not the fact that it is inconvenient.
+
+\subsection{Measurements}
+
+The generator embeds an audit, and the published tooling reports the figures
+in Table~\ref{tab:audit}.
+
+\begin{table}[t]
+\centering
+\begin{tabular}{lr}
+\toprule
+Quantity & Reported value\\
+\midrule
+Chambers & 256\\
+Branches & 257\\
+Independent histories & 257\\
+Commits & 262\\
+Branches holding chambers & 256\\
+Branches holding the tooling (\texttt{main}) & 1\\
+\bottomrule
+\end{tabular}
+\caption{Figures printed by the repository's audit.}
+\label{tab:audit}
+\end{table}
+
+The generator computes the independent-histories figure as the number of
+parentless commits, using \texttt{git rev-list --all --max-parents=0}, and
+aborts unless it equals the chamber count plus one.  Independence is
+therefore not merely reported but enforced as a postcondition of the
+construction.
+
+The figures constrain the structure more tightly than the prose description
+does.  Main carries six commits, so the remaining \(262-6=256\) commits are
+exactly one per chamber.  Every chamber is a single root commit.
+
+Let \(G=(V,E)\) be the commit graph with an edge for each parent link.
+Then \(|V|=262\).  A chamber contributes one vertex and no edges.  Main is
+a path of six commits and contributes five edges, so \(|E|=5\).  Because
+the graph is a forest, its number of connected components is
+
+\[
+c=|V|-|E|=262-5=257,
+\]
+
+which agrees with the reported number of independent histories.
+
+\begin{proposition}[Ancestry lives only in the tooling]
+All parent relations in the repository belong to \texttt{main}.  The 256
+chambers are singleton components: none has a parent, a child, or a
+revision.
+\end{proposition}
+
+Two consequences follow.
+
+First, ``independent histories'' overstates what each chamber possesses.
+A history with one commit contains no revision, no earlier state, and no
+comparison.  The temporal-firebreak function of a branch, discussed below,
+requires a state that changes before integration, and a one-commit branch
+has no such state.
+
+Second, \texttt{main} is itself one of the 257 roots.  The branch that holds
+the reader, generator, and publisher shares no ancestry with the material
+they operate on.  The tools are on a history unrelated to their objects.
+
+
+\section{The Pages Are a Template}
+\label{sec:template}
+
+The generator creates each chamber as an orphan branch, removes the files
+inherited from \texttt{main}, and writes exactly one file, \texttt{PAGE.md},
+from a template.  Every page contains the same fixed statements, with only
+the genre, the number, and the neighbor commands varying:
+
+\begin{lstlisting}
+# Observation 0178
+
+You are standing in `chamber/0178`.
+
+This entire Git history exists to contain this page.
+There are 256 chambers in this repository.
+Only one of them is currently visible.
+This is considered information architecture.
+
+## Previous   (omitted on the first chamber)
+    git switch chamber/0177
+
+## Next       (replaced by an End section on the last chamber)
+    git switch chamber/0179
+The next page does not exist in this history.
+
+Chamber 178 of 256.
+\end{lstlisting}
+
+The listing condenses the template and omits blank lines.  It changes what
+the repository is.
+
+\subsection{Generated, not divided}
+
+An account of the experiment as a sequential document divided among
+branches does not fit.  No document exists before the division.  If \(N\) is
+the chamber count and \(\theta\) the template together with the genre list
+\(\kappa\) described below, then page \(i\) is
+
+\[
+p_i=F(\theta,N,i),
+\]
+
+and the 256 pages are the image of a single function.  What the repository
+stores is a program of about one hundred lines and its expansion into 256
+isolated histories.  The description length of the whole set is that of the
+generator plus the number \(N\).
+
+\subsection{The content is about the container}
+
+Every sentence in every page is either a statement about the repository's
+isolation or a navigation command.  There is no object-level text.  The
+genre labels therefore head identical bodies: the page called
+\texttt{Marginalia} annotates nothing, and the page called
+\texttt{Correction} corrects nothing.
+
+One of the fixed statements is also false in the presence of the manual's
+own worktree operation.  The page asserts that only one chamber is visible,
+which holds for a single working tree and fails as soon as a second worktree
+is opened.
+
+\subsection{The genre clock}
+
+The generator assigns each chamber a genre from a fixed list of twelve,
+indexed by position.  For chamber \(i\) the genre is
+\(g(i)=\kappa_{(i-1)\bmod 12}\), where \(\kappa\) is:
+
+\begin{center}
+\begin{tabular}{rl@{\qquad}rl}
+\toprule
+\(k\) & \(\kappa_k\) & \(k\) & \(\kappa_k\)\\
+\midrule
+0 & Chapter       & 6  & Clarification\\
+1 & Aside         & 7  & Intermission\\
+2 & Footnote      & 8  & Addendum\\
+3 & Digression    & 9  & Observation\\
+4 & Correction    & 10 & Parenthetical\\
+5 & Appendix      & 11 & Marginalia\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Since \(256=12\cdot 21+4\), the first four genres occur 22 times each and
+the remaining eight occur 21 times each; there are 22 chapters.  The
+recorded log agrees with the script: Observation appears at 0178, 0190,
+0202, and 0214, since \(177\equiv 9\pmod{12}\), and Chapter appears at 0181,
+0193, 0205, and 0217.  The genre is also written into the commit subject as
+the label followed by the chamber number.
+
+The labels therefore carry no information about their fragments.  They are
+the output of a clock.  This matters because most of the twelve genres name
+a relation to some other text: a footnote belongs to a passage, a correction
+corrects something, an addendum adds to something, and marginalia stand
+beside a text.  At least eight of the twelve are of this kind.
+
+\begin{proposition}[Relational types without relata]
+The genre vocabulary of Echo Chamber includes at least eight relation names,
+yet the repository contains no edge that could carry any of them, and no
+page contains text to which any of them could refer.
+\end{proposition}
+
+The graph has five edges, all on \texttt{main}, so a \texttt{Correction} such
+as 0185 has no parent, no child, and no target within the graph.  The same
+holds for the appendices, which recur mid-sequence rather than at the end.
+The vocabulary preserves the types of document relations while removing the
+relata, in the graph and in the text alike.
+
+The typing also flattens the hierarchy it names.  In a conventional document
+an aside sits inside a chapter and marginalia sit beside a passage.  Here a
+\texttt{Chapter} and an \texttt{Aside} are peer branches with no containment
+relation between them.
+
+\subsection{Independent ancestry, total coupling of origin}
+
+The ancestry graph says the chambers are as independent as possible.  The
+generator says the opposite about their origin.  Every page depends on
+\(\theta\) and on \(N\), and every page except the ends embeds the names of
+its two neighbors.  The dependency graph of the pages therefore contains a
+path (each page and its neighbors) and a star (every page and the global
+parameters).
+
+\begin{proposition}[Broadcast update]
+A change to the template or to \(N\) alters all \(N\) pages, and extending
+the book by one chamber alters the last existing page, whose \texttt{End}
+becomes a \texttt{Next}, together with the count statement in every page.
+\end{proposition}
+
+The generator also aborts if a target branch already exists, so it is not an
+incremental tool: changing anything requires deleting the chambers and
+regenerating them.  A subsystem tree in a large project exists because
+changes to it proceed independently of changes elsewhere.  Here there is no
+unit of change smaller than the whole set, and the coordination that
+isolation was supposed to remove reappears as a broadcast update to every
+unit.  Replicating the global count and the neighbor names into each page is
+the price of having no shared place to keep them.
+
+
+\section{Monotonic Depth and Pathological Breadth}
+\label{sec:monotonic}
+
+The repository has two deliberately different geometries.
+
+The \texttt{main} branch is monotonic.  Its six commits, from earliest to
+latest, carry the following subjects:
+
+\begin{lstlisting}
+chore: establish repository boundary
+docs: explain the echo chamber
+docs: replace hyperlinks with repository mutation
+feat: add unnecessarily stateful reader
+Cleaning working tree
+feat: add mechanism for publishing every reality
+\end{lstlisting}
+
+Nothing in this history requires the previous conceptual layer to
+disappear.  The third commit states the design in one line: navigation by
+hyperlink is replaced by navigation as a change of repository state.  The
+fourth records that the reader is stateful.  A hyperlink keeps its target
+inside the document, whereas here the equivalent state is held outside it, in
+\texttt{HEAD} and in whatever the reader tracks.  Reading is therefore a
+write to repository metadata.
+
+\needsrepo{whether the reader script persists any state beyond
+\texttt{HEAD}; the navigation manual derives next and previous from the
+current branch alone}
+
+Meanwhile, the chamber namespace grows sideways:
+
+\[
+\Main
+\qquad
+\begin{matrix}
+B_1 & B_2 & B_3 & \cdots & B_{256}.
+\end{matrix}
+\]
+
+Figure~\ref{fig:graph} draws the resulting commit graph.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    commit/.style={circle,draw,minimum size=5mm,inner sep=0pt,font=\scriptsize},
+    >={Stealth[length=2mm]}]
+  \foreach \k in {1,...,6}{
+    \node[commit] (m\k) at ({(\k-1)*1.1},0) {\k};
+  }
+  \foreach \a/\b in {2/1,3/2,4/3,5/4,6/5}{
+    \draw[->] (m\a) -- (m\b);
+  }
+  \node[anchor=east,font=\small\ttfamily] at (-0.5,0) {main};
+
+  \foreach \k/\lab in {1/0001,2/0002,3/0003,4/0004,6/0256}{
+    \node[commit] (c\k) at ({(\k-1)*1.1},-1.6) {};
+    \node[below=1mm of c\k,font=\scriptsize\ttfamily] {\lab};
+  }
+  \node at (4.4,-1.6) {$\cdots$};
+  \node[anchor=east,font=\small\ttfamily] at (-0.5,-1.6) {chamber/};
+\end{tikzpicture}
+\caption{The commit graph.  Main is a path of six commits with five parent
+links.  Each of the 256 chambers is a single commit with no parent and no
+child.}
+\label{fig:graph}
+\end{figure}
+
+The contrast is intentional.
+
+The main history represents accumulation.  The chambers represent
+mutual exclusion.
+
+The experiment therefore makes two different operations visible:
+
+\[
+\text{commit} \approx \text{extension},
+\]
+
+whereas
+
+\[
+\text{branch} \approx \text{alternative continuation}.
+\]
+
+Neither equivalence is exact in Git, but the distinction is useful at the
+level of collaborative organization.
+
+The two histories also follow different commit-message conventions.  Commits
+on \texttt{main} use a conventional change-description style, a type prefix
+followed by a description of what changed.  Commits on the chambers use a
+label-and-number style that describes what the content \emph{is}.  A chamber
+commit records no change, since there is nothing before it to differ from, so
+its message field is free to serve as a content descriptor.
+
+
+\section{Where the Structure Went}
+\label{sec:displaced}
+
+The README lists the devices the repository does without: files,
+directories, pages, chapters, headings, footnotes, hyperlinks, and good
+judgment.  A reader must nonetheless find, order, and identify the pages.
+Each of these functions is rebuilt somewhere, and the location of each
+rebuilding is informative.
+
+\subsection{The namespace as a hidden directory}
+
+The repository removes the directory from the document and returns it
+through the ref namespace.  The chambers are not named arbitrarily.  They are
+named \texttt{chamber/0001} through \texttt{chamber/0256}, and both the slash
+and the zero padding do organizational work.
+
+The slash matters because Git branch names are hierarchical.  A loose
+reference to \texttt{chamber/0138} is stored beneath a \texttt{chamber}
+directory inside the repository's reference store, and the prefix prevents
+any branch from being named simply \texttt{chamber}.  The directory has moved
+out of the working tree and into the metadata, where it performs the same
+grouping function.
+
+The padding matters because \texttt{git branch} lists names in lexicographic
+order.  With four-digit padding, lexicographic order and numeric order
+coincide, so the listing reproduces the sequence of the document.  Without
+padding, page 10 would precede page 2.  The sorted branch list is therefore a
+usable table of contents.
+
+The pages are unrelated in ancestry, so as nodes of a commit graph they form
+an antichain.  Yet the naming scheme imposes a total order on the same
+objects:
+
+\[
+B_1 \prec B_2 \prec \cdots \prec B_{256}.
+\]
+
+The order is not recorded in the history.  It is recorded in the labels and,
+as the generator shows, printed inside each page as a pair of commands.
+
+\begin{proposition}[Relocation of order]
+In Echo Chamber the sequential structure of the document is carried by the
+naming convention of the reference namespace and by the text of each page,
+and not by the commit graph.
+\end{proposition}
+
+A second way to state the relocation uses addresses.  A file in a repository
+is addressed by a pair \((r,q)\) of a ref and a path.  A conventional book
+holds the ref constant and varies the path:
+
+\[
+\text{page } i \;\mapsto\; (r_0,\;q_i)=(\texttt{main},\;\texttt{chapter-}i\texttt{.md}).
+\]
+
+Echo Chamber holds the path constant, since every page is the file
+\texttt{PAGE.md}, and varies the ref:
+
+\[
+\text{page } i \;\mapsto\; (r_i,\;q_0)=(\texttt{chamber/}\operatorname{pad}_4(i),\;\texttt{PAGE.md}).
+\]
+
+The design principle in the README, that when a directory can solve the
+problem one should introduce another dimension, describes this exactly.  The
+additional dimension is the ref coordinate.  It replaces the path coordinate
+as the axis along which pages are distinguished.  Resolving an address also
+takes two operations, a switch to change the ref and a read of the fixed
+path.
+
+\subsection{Navigation as name arithmetic}
+
+The repository's navigation manual opens by stating its method: navigation is
+intentionally implemented as repository mutation.  It then specifies the
+interface of a reader in seven operations, each given as a Git command
+(Table~\ref{tab:nav}).
+
+\begin{table}[t]
+\centering
+\begin{tabular}{lll}
+\toprule
+Operation & Command & Mutates state\\
+\midrule
+Where am I & \lstinline|git branch --show-current| & no\\
+Next page & parse suffix, add one, \lstinline|git switch chamber/NNNN| & yes\\
+Previous page & parse suffix, subtract one, then switch & yes\\
+Bookmark & \lstinline|git rev-parse HEAD| & no\\
+Table of contents & \lstinline|git branch| & no\\
+Two pages at once & \lstinline|git worktree| & yes\\
+Close the book & \lstinline|git switch main| & yes\\
+\bottomrule
+\end{tabular}
+\caption{The reader interface specified in the navigation manual.}
+\label{tab:nav}
+\end{table}
+
+Four of the seven operations change state.  The other three are queries,
+although the bookmark, as discussed below, depends on a write that the
+repository cannot hold.
+
+Let \(\operatorname{name}(i)=\texttt{chamber/}\oplus\operatorname{pad}_4(i)\).
+The manual defines the successor of the current page by three steps followed
+by a fourth: read the current branch, extract the numeric suffix, add one,
+and switch to the resulting name.  In symbols,
+
+\[
+\operatorname{next}(B_i)=\operatorname{switch}\bigl(\operatorname{name}(i+1)\bigr).
+\]
+
+The ordering of the document is therefore computable from the padding
+function and integer arithmetic alone, which confirms the relocation of order
+into ref names.  A hyperlink stored its target once, inside the document.
+Here the target is recomputed by the reader on every step, as a read, a
+parse, a calculation, and a write.
+
+The manual says nothing about the two ends of the book.  The generator
+supplies them inside the pages: chamber 0001 has no \texttt{Previous}
+section, and the last chamber has an \texttt{End} section that points to
+\texttt{main} in place of a \texttt{Next}.  The boundaries of the document are
+therefore stored in the page text, by conditionals evaluated at generation
+time.
+
+The link also returns in another place.  Every page contains its own
+\texttt{Previous} and \texttt{Next} sections, each holding the exact
+\texttt{git switch} command for the neighboring chamber.  A hyperlink was
+replaced by a checkout, and the page then prints the checkout command as an
+instruction to be executed.  The link has come back as text that must be run.
+The design runs against the hypertext tradition, in which the link is a
+stored object of the document~\cite{bush,nelson}.
+
+Because \texttt{main} is an independent root, the scripts that live on it are
+absent from every chamber's working tree.  A reader script therefore cannot
+sit beside the text it presents, and must be run from outside the chamber,
+for example from a worktree of \texttt{main}.
+
+\needsrepo{confirm how \texttt{read-chamber.sh} is invoked once a chamber is
+checked out; the manual names \texttt{git worktree} but gives no invocation,
+so confirm whether any script provides a helper}
+
+\subsection{Two identity systems}
+
+The manual gives two different kinds of address.  Branch names are mutable,
+ordinal, and positional.  A commit hash is immutable and content-addressed.
+The bookmark operation uses the second: it records the hash of the current
+commit and tells the reader to write it ``somewhere safe.''
+
+Two points follow.  First, the repository has no place to keep the bookmark.
+The reader's position in the book, once bookmarked, is held outside the
+repository, which is consistent with the observation that the tooling and the
+material share no history.  Second, a hash identifies one fragment.  A
+bookmark of the whole book would require the vector of all 256 tips, and the
+manual offers no such operation.
+
+A hash also depends on the commit's message and timestamps as well as its
+content.  The generator sets no dates, so regenerating the chambers would in
+general produce new hashes, and a bookmark survives only as long as the
+chambers are left as they are.
+
+\subsection{The table of contents moves to the host}
+
+The README and the manual both answer the question of a table of contents
+with \texttt{git branch}.  The publishing script gives a different answer:
+
+\begin{quote}
+The table of contents is now the GitHub branch selector.
+\end{quote}
+
+The two answers place the same function in different systems.  In the first,
+the contents are a sorted listing produced by the local tool.  In the second,
+they are an interface element of the hosting platform.  In both, the listing
+is derived from ref names, so it can carry only what a name carries.  The
+zero-padded number is there, but the genre label is not, because it sits in
+the commit subject.  A reader browsing by branch name sees
+\texttt{chamber/0181} and learns its position, while learning nothing about it
+being a \texttt{Chapter}.
+
+\needsrepo{confirm that the GitHub branch selector shows ref names and not
+commit subjects}
+
+A printed table of contents is authored: it pairs titles with locations.
+Here the equivalent is generated from labels that were never meant as
+titles, and its coverage of the document's structure depends on a third-party
+interface.
+
+\subsection{The book has no snapshot}
+
+The publishing script ends with a deadpan announcement, reporting that the
+repository has escaped, together with two counts that match the audit: 257
+published branches and 257 orphan histories.  Before that, it verifies the
+remote by reporting 256 local chambers against 256 remote chambers.
+
+\needsrepo{confirm whether the verification step compares only counts or also
+the commit each remote ref points to}
+
+If the check compares counts only, it establishes that the same number of refs
+exist on both sides and not that the same fragments do.  In an ordinary
+repository this distinction would rarely matter, because a single commit hash
+identifies the entire tree.  Here it matters a great deal.
+
+In a conventional book repository, a commit names the whole book at a moment:
+its tree contains every chapter.  Two people can agree that they are reading
+the same book by comparing one hash.  Echo Chamber has no such object.  Let
+\(\operatorname{tip}(B_i)\) be the commit at the head of chamber \(i\).  The
+state of the book at a moment is then the vector
+
+\[
+s=\bigl(\operatorname{tip}(B_1),\operatorname{tip}(B_2),\ldots,
+\operatorname{tip}(B_{256})\bigr),
+\]
+
+which is an element of the product of the chambers' histories,
+
+\[
+s\in\prod_{i=1}^{256}\operatorname{Hist}(B_i).
+\]
+
+Because each chamber has exactly one commit, the product currently has a
+single element.  The vector is well defined, but it is not stored as an
+object anywhere in the repository.  It is recoverable only by enumerating
+refs.
+
+\begin{proposition}[No whole-document identity]
+No commit, tree, or tag in Echo Chamber names the document as a whole.
+A version of the book is a tuple of tips, and a tuple of tips has no hash.
+\end{proposition}
+
+The consequence for the paper's larger argument is direct.  A kernel release
+is a single named state of the entire project, and convergence toward
+mainline is convergence toward an object that can be named.  The chambers
+converge on nothing.  If a single chamber were revised, the product of
+histories would gain elements, but no object would record which tuple counts
+as the current book.  Restoring that identity would require a manifest
+recording the tips, and the manifest would be one more structural function
+relocated outside the isolated units.
+
+\needsrepo{whether \texttt{main} or any tag records such a manifest of
+chamber tips}
+
+\subsection{What is relocated and what is absent}
+
+Collecting the results of this section:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Structural function & Where it now lives\\
+\midrule
+Order & the zero-padded ref names, and the page text\\
+Type of fragment & the commit subject and page heading, generated\\
+Successor and predecessor & the page text, and name arithmetic in the manual\\
+Boundaries of the book & conditionals in the page template\\
+Table of contents & the branch listing, locally and on the host\\
+Bookmark & a commit hash, stored outside the repository\\
+Whole-document identity & nowhere\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{remark}
+The bookmark row identifies one fragment and not the book, so the last row is
+the only function that is not relocated but absent.  Every function that can
+be rebuilt from names, subjects, page text, and scripts has been rebuilt, and
+the one that requires an object has not.  The experiment does not remove
+structure.  It moves it to layers where the isolation mechanism has no
+authority over it.
+\end{remark}
+
+
+\section{The Category Error}
+\label{sec:category}
+
+Why is Echo Chamber obviously inconvenient?
+
+Not because 256 is a large number.
+
+A filesystem can contain 256 files without becoming conceptually strange.
+A database can contain 256 records.  A book can contain 256 pages.
+
+The problem is that the representation assigns exclusivity to objects
+that do not require exclusivity.
+
+Let two artifacts \(x\) and \(y\) have a domain compatibility relation
+
+\[
+C(x,y) =
+\begin{cases}
+1, & \text{if both can coexist in the same working state},\\
+0, & \text{otherwise}.
+\end{cases}
+\]
+
+For two pages of a book, ordinarily
+
+\[
+C(x,y)=1.
+\]
+
+Nothing about the existence of page 14 prevents page 15 from existing.
+
+The representation nonetheless guarantees that no single working tree holds
+two chambers.  Write \(C_{\Work}(x,y)\) for compatibility within one working
+tree.  For distinct chambers,
+
+\[
+C(B_i,B_j)=1
+\qquad\text{but}\qquad
+C_{\Work}(B_i,B_j)=0.
+\]
+
+The storage mechanism has imposed a conflict not present in the objects
+being represented.
+
+This suggests a general principle.
+
+\begin{definition}[Representationally induced conflict]
+A representation induces conflict when two states that are mutually
+compatible in the represented domain are made mutually exclusive by the
+representation itself.
+\end{definition}
+
+Echo Chamber maximizes representationally induced conflict for comic
+effect.
+
+\subsection{Worktrees and the partial reversal of exclusivity}
+
+The exclusivity of the chambers is a property of a single working tree.  The
+README and the manual acknowledge this by directing the reader who wants
+several pages at once to \texttt{git worktree}, which they describe as
+converting reading into repository administration.
+
+A linked worktree gives a second checked-out branch its own directory.  Two
+pages can then be open simultaneously, each in a separate directory, sharing
+one underlying object database.  Git also refuses, by default, to check out
+the same branch in two worktrees at once, so each simultaneous page requires
+its own worktree~\cite{git-worktree}.  With \(C_{\mathrm{repo}}\) denoting
+compatibility within one repository, for distinct chambers
+
+\[
+C_{\Work}(B_i,B_j)=0,
+\qquad
+C_{\mathrm{repo}}(B_i,B_j)=1.
+\]
+
+Exclusivity is therefore relative to the observation mechanism and not to the
+repository.  Worktrees restore coexistence, at the price of one directory per
+simultaneously visible page.  For a reader who wants a running head, a
+chapter, and its notes in view together, the cost of reading grows linearly
+with the number of pages kept open, and each unit of that cost is filesystem
+administration instead of attention.
+
+The mechanism also refines the claim that the pages are isolated.  They are
+isolated for checkout and search, since a text search runs against a working
+tree.  They are not isolated for storage, because all chambers share one
+object database and are fetched together on an ordinary clone.  The README's
+instruction to determine the universe containing a text before searching it
+therefore describes a search cost that arises from the working-tree
+constraint, which is a property of the tool and not of the corpus.
+
+\subsection{Existence and presence}
+
+The closing message of the publishing script tells the reader how to remove
+the material:
+
+\begin{lstlisting}
+git switch main
+\end{lstlisting}
+
+The book disappears because \texttt{main} contains almost nothing, but nothing
+has been deleted.  All 256 chambers remain in the object database and on the
+remote.  What has changed is the content of one working tree.
+
+Existence of the document belongs to the repository, while its presence
+belongs to the observation mechanism.  In a conventional repository these
+coincide, since the checked-out branch normally contains the whole document.
+Here they separate completely:
+
+\[
+\text{exists}(B_i)\ \text{for all } i,
+\qquad
+\text{present in }\Work\ \text{for at most one } i.
+\]
+
+The reader therefore never holds the book, only one fragment of it at a time,
+and the sense in which ``the book'' exists is the sense in which a set of refs
+exists.
+
+
+\section{Why Real Development Branches}
+
+Software development is different because intermediate modifications can
+genuinely conflict.
+
+Suppose developers \(A\) and \(B\) begin from repository state \(S_0\).
+They independently produce transformations
+
+\[
+f_A(S_0)=S_A,
+\qquad
+f_B(S_0)=S_B.
+\]
+
+The desired project state is not automatically
+
+\[
+f_A(f_B(S_0)).
+\]
+
+The transformations may touch the same code, depend on incompatible
+assumptions, change interfaces, or individually preserve invariants that
+their naive composition violates.
+
+Integration is therefore an operation in its own right:
+
+\[
+\Integrate(S_A,S_B;S_0)
+\longrightarrow
+S_{AB}.
+\]
+
+The existence of a merge operation acknowledges that independent
+continuations cannot always be composed by concatenation.
+
+This is precisely what is missing from Echo Chamber.  Page 14 and page 15
+do not require reconciliation.  Their separation produces no useful
+integration boundary.
+
+
+\section{The Coordination Explosion}
+
+The importance of branching becomes clearer when the number of
+collaborators increases.
+
+Suppose \(n\) developers must all coordinate directly with one another.
+The number of possible pairwise relationships is
+
+\[
+E_{\mathrm{flat}}
+=
+\binom{n}{2}
+=
+\frac{n(n-1)}{2}.
+\]
+
+Thus
+
+\[
+E_{\mathrm{flat}} \in \Theta(n^2).
+\]
+
+This is the arithmetic of communication channels made familiar by
+Brooks~\cite{brooks}.  For \(n=10\),
+
+\[
+E_{\mathrm{flat}}=45.
+\]
+
+For \(n=100\),
+
+\[
+E_{\mathrm{flat}}=4950.
+\]
+
+For \(n=1000\),
+
+\[
+E_{\mathrm{flat}}=499500.
+\]
+
+This does not mean that every pair of developers in a real project must
+communicate directly.  Rather, it demonstrates why an architecture that
+\emph{required} universal pairwise coordination would scale badly.
+
+Large projects survive precisely by avoiding that requirement.
+
+
+\section{Partitioning the Coordination Graph}
+
+Suppose instead that developers are partitioned among \(k\) subsystems,
+with subsystem \(j\) containing \(n_j\) participants:
+
+\[
+\sum_{j=1}^{k}n_j=n.
+\]
+
+If most detailed coordination occurs locally, the internal coordination
+surface becomes approximately
+
+\[
+E_{\mathrm{local}}
+=
+\sum_{j=1}^{k}
+\binom{n_j}{2}.
+\]
+
+Cross-subsystem integration can then occur through a smaller number of
+interfaces or maintainers.
+
+For equally sized groups, where \(n_j=n/k\),
+
+\[
+E_{\mathrm{local}}
+\approx
+k\frac{(n/k)(n/k-1)}{2}.
+\]
+
+Ignoring the lower-order term gives
+
+\[
+E_{\mathrm{local}}
+\approx
+\frac{n^2}{2k}.
+\]
+
+This expression shows only the fall in local coordination.  The cost of the
+cross-boundary interfaces is the other side of the trade, and it appears in
+the optimization objective given later.
+
+Partitioning does not eliminate coordination.  It changes its topology.
+
+Instead of requiring everybody to maintain detailed synchronization with
+everybody else, the system establishes regions of dense local
+coordination connected by comparatively sparse integration boundaries.  The
+same move underlies modular decomposition~\cite{parnas} and the
+near-decomposability of complex systems~\cite{simon}: dense interaction
+inside components, and sparse interaction between them.
+
+
+\section{The Linux Kernel as a Hierarchical Integration System}
+
+The Linux kernel provides a particularly clear example.
+
+Kernel development is not organized as thousands of developers
+continuously submitting unrelated changes directly to a single
+integrator.  The source tree is divided into subsystems, and maintainers
+operate subsystem-specific development trees.  Changes can move through
+multiple levels of maintainership before reaching the mainline tree.
+
+The kernel's own process documentation describes this explicitly.
+Subsystem maintainers maintain their own trees, and higher-level
+maintainers may pull from lower-level maintainers.  The resulting
+structure is described as a chain of trust.\cite{kernel-process}
+
+The contemporary kernel documentation also describes the project as
+widely distributed, with more than one hundred maintainers moving changes
+through their own repositories while final mainline integration remains
+centralized.\cite{kernel-continuity}
+
+The resulting structure can be idealized as
+
+\[
+\text{developer}
+\rightarrow
+\text{subsystem}
+\rightarrow
+\text{maintainer tree}
+\rightarrow
+\text{higher-level tree}
+\rightarrow
+\text{mainline}.
+\]
+
+The actual topology varies by subsystem and is not a perfectly regular
+tree.  That irregularity is itself important: organizational boundaries
+follow technical and historical structure rather than a predetermined
+balanced hierarchy.
+
+For example, kernel documentation for the SoC subsystem notes that the
+domain is too broad for one person or small group to maintain.  Platform
+submaintainers therefore maintain their own trees and send pull requests
+toward the main SoC tree.\cite{kernel-soc}
+
+The branching structure is consequently also a delegation structure.
+
+The process also includes an integration tree, linux-next, in which pending
+subsystem changes are combined ahead of mainline so that conflicts surface
+early~\cite{kernel-process}.  It is a concrete instance of convergence:
+divergent subsystem histories are repeatedly brought to a shared state.  Git
+itself was created for this workflow, which is one reason the tool suits
+kernel development and mismatches a book.
+
+\needsrepo{confirm the description of linux-next against the process
+documentation, and verify the kernel document titles and paths and the
+figure of more than one hundred maintainers against the current
+documentation}
+
+
+\section{Branches as Information Filters}
+
+A maintainer does more than transport commits.
+
+Consider a lower-level development region producing a candidate set
+
+\[
+P=\{p_1,p_2,\ldots,p_m\}.
+\]
+
+After review, testing, revision, rejection, and selection, the maintainer
+forwards some subset
+
+\[
+P' \subseteq P.
+\]
+
+The upstream integrator therefore does not encounter the entire raw
+development process.
+
+The maintainer boundary implements a transformation
+
+\[
+F:P\rightarrow P',
+\]
+
+where \(F\) includes technical review, social judgment, testing,
+dependency management, and knowledge of subsystem conventions.
+
+This is why the Linux process cannot be reduced to ``many branches.''
+
+The topology works because branches are accompanied by responsibility.
+
+A branch without an integration protocol merely creates divergence.
+
+A branch with an accountable integration boundary can create
+\emph{compression of coordination}.
+
+
+\section{Coordination Compression}
+
+We can make this notion more explicit.
+
+Let \(W\) denote all work performed within a subsystem during some
+interval.  Let \(U(W)\) denote the subset of that work that an upstream
+maintainer must inspect as an integration unit.
+
+A successful delegation structure aims for
+
+\[
+|U(W)| \ll |W|
+\]
+
+without discarding changes that should reach the larger system.
+
+The upstream maintainer receives not every keystroke, experiment,
+abandoned patch, discussion, or intermediate state, but a comparatively
+small set of reviewed candidate changes.
+
+This resembles compression, but it is not ordinary information
+compression.  The discarded information is not expected to be
+reconstructed exactly.
+
+It is better described as \emph{coordination compression}: reducing the
+state that must cross an organizational boundary while preserving what
+the receiving layer needs in order to make its own decisions.
+
+
+\section{Local Freedom, Global Constraint}
+
+Distributed development therefore contains an apparent paradox.
+
+Branches increase the number of simultaneously existing states:
+
+\[
+S_0
+\rightarrow
+\{S_1,S_2,\ldots,S_k\}.
+\]
+
+One might therefore expect branching to increase complexity.
+
+Locally, it does.
+
+Globally, however, branching can reduce the number of states any one
+participant must continuously reason about.
+
+Let \(G\) be the global state space and \(G_i\subseteq G\) the region
+relevant to subsystem \(i\).
+
+A participant assigned to subsystem \(i\) need not maintain a detailed
+model of every transition in \(G\).  Their immediate operational domain
+is closer to
+
+\[
+G_i + I_i,
+\]
+
+where \(I_i\) is the subsystem's integration interface with the rest of
+the project.
+
+The system tolerates greater global multiplicity in exchange for smaller
+local cognitive domains.
+
+
+\section{Branches as Temporal Firebreaks}
+
+Branching also separates time.
+
+Without isolation, an incomplete modification can immediately become a
+problem for everybody sharing the same state.
+
+With a branch, an intermediate state \(S_i(t)\) can remain locally
+unstable while the shared state \(M(t)\) remains usable:
+
+\[
+S_i(t)\neq M(t).
+\]
+
+Only after some admissibility criterion \(A\) is satisfied does the
+change cross the boundary:
+
+\[
+A(S_i)=1
+\quad\Rightarrow\quad
+S_i \rightarrow M.
+\]
+
+The exact criterion varies.  It may include compilation, automated tests,
+review, subsystem conventions, compatibility constraints, or maintainer
+judgment.
+
+The branch therefore functions as a temporal firebreak.  It allows work
+to be unfinished somewhere without requiring the project to be unfinished
+everywhere.
+
+
+\section{Why Echo Chamber Fails}
+
+Echo Chamber copies the isolation while removing the integration problem.
+
+Its pages satisfy
+
+\[
+A(P_i)=1
+\]
+
+from the moment they are created.  They need no independent development
+period and have no conflicting intermediate state.  The audit confirms this:
+each chamber is a single commit, so there is no intermediate state for the
+branch to protect.
+
+Yet the repository imposes
+
+\[
+P_i \perp P_j
+\]
+
+at the working-tree level.
+
+The reader consequently pays the cost of isolation without receiving its
+benefit.
+
+This gives a simple diagnostic ratio.  Let
+
+\[
+B = \text{coordination benefit produced by isolation}
+\]
+
+and
+
+\[
+K = \text{cost imposed by isolation}.
+\]
+
+Define
+
+\[
+\rho = \frac{B}{K}.
+\]
+
+For productive branching,
+
+\[
+\rho > 1
+\]
+
+is at least a plausible design objective.
+
+For Echo Chamber,
+
+\[
+B \approx 0,
+\qquad
+K>0,
+\]
+
+and therefore
+
+\[
+\rho \approx 0.
+\]
+
+The experiment is funny because it makes the denominator visible.
+
+The ratio is a heuristic and not a measurement.  Neither \(B\) nor \(K\) is
+given an operational definition here, and the questions posed in the next
+section do the same work more carefully.  The coupling of origin described in
+Section~\ref{sec:template} sharpens the point: because every page changes
+whenever the template changes, the isolation does not even make independent
+change available, which is the benefit that would justify it.
+
+\subsection{The cost is not latency}
+
+The tooling's output includes bracketed figures after several commands,
+reading 0.014, 0.019, and 0.026 seconds.
+
+\needsrepo{confirm that the bracketed figures are elapsed times reported by
+the scripts}
+
+If they are elapsed times, moving between fragments costs milliseconds.  The
+cost \(K\) is therefore not computational.  It is the loss of simultaneous
+presence, the additional administration needed to regain it, and the
+reconstruction of structure at other layers.  Isolation here is nearly free
+for the machine and expensive for the reader, which is the reverse of the
+kernel case, where isolation lets many contributors proceed at once at the
+cost of integration effort borne by maintainers.
+
+
+\section{Branch Count Is Not the Variable That Matters}
+
+This also explains why ``too many branches'' is an inadequate criticism.
+
+A repository with ten branches can be badly structured.
+
+A project with thousands of branches can be entirely reasonable.
+
+The relevant questions are instead:
+
+\begin{enumerate}[label=\arabic*.]
+    \item What independence does each branch provide?
+    \item Which conflicts does that independence contain?
+    \item Who owns the integration boundary?
+    \item What evidence permits integration?
+    \item Where do branches converge?
+\end{enumerate}
+
+Branch proliferation becomes pathological when these questions cease to
+have answers.
+
+Echo Chamber deliberately provides the worst possible answer:
+
+\begin{quote}
+The branch exists because the page needed somewhere to go.
+\end{quote}
+
+
+\section{Divergence Requires Convergence}
+
+The most important feature of a scalable branching system may therefore
+not be branching at all.
+
+It is convergence.
+
+Consider a system that continually produces branches
+
+\[
+B_1,B_2,\ldots,B_n
+\]
+
+but has no operation by which accepted states return to a shared
+reference.
+
+Its long-term tendency is fragmentation:
+
+\[
+B_i(t) \rightarrow B_i(t+1)
+\]
+
+independently for each \(i\).
+
+A collaborative project instead requires some form of
+
+\[
+\Integrate(B_i,\Main)\rightarrow\Main'.
+\]
+
+The branch is temporary autonomy.
+
+The merge is renewed agreement.
+
+A scalable distributed project needs both.
+
+\subsection{Integration refused by default}
+
+Git itself encodes an expectation about branches that the experiment
+violates.  A merge of two branches with no common ancestor is refused unless
+the operator explicitly asks to allow unrelated histories~\cite{git-merge}.
+The default reflects a design assumption: branches are expected to descend
+from common state, and combining histories that do not is treated as
+unusual.
+
+Orphan branches are supported, and have legitimate uses when a branch holds
+material genuinely unrelated to the rest of the project.  Their default merge
+behavior shows how strongly the tool assumes convergence for everything else.
+
+Applied to the chambers, this gives a sharp reading of the integration claim.
+The pages have no merge base, so no ordinary merge among them is even
+defined.  The repository has not merely omitted an integration protocol.  It
+has removed the precondition on which the tool's own integration operation
+depends.
+
+\begin{remark}
+The kernel example and the experiment differ in exactly this respect.  Kernel
+subsystem trees descend from mainline and return to it, so the merge base
+exists and integration is a routine, defined operation, and the result is a
+nameable state of the whole project.  The chambers descend from nothing and
+return to nothing, and no object names the whole.
+\end{remark}
+
+
+\section{Trust as a Scaling Mechanism}
+
+The Linux example reveals another consequence.
+
+At sufficient scale, integration cannot consist solely of one person
+reperforming every lower-level review.
+
+If every upstream maintainer had to independently reconstruct all
+downstream reasoning, hierarchical organization would provide little
+benefit.
+
+Instead, some judgment must be transferable.
+
+If maintainer \(M_1\) trusts maintainer \(M_2\) to perform competent
+review over subsystem \(S\), then the upstream decision can incorporate
+that delegated judgment.
+
+This does not imply blind trust.  Changes remain inspectable, histories
+remain available, tests can be rerun, and decisions can be challenged.
+
+Rather, trust changes the default computational burden.
+
+Without delegation:
+
+\[
+\text{upstream cost}
+\approx
+\sum \text{all downstream review}.
+\]
+
+With delegation:
+
+\[
+\text{upstream cost}
+\approx
+\text{integration review}
++
+\text{exception handling}.
+\]
+
+The social architecture and the repository architecture therefore
+co-evolve.
+
+
+\section{The Repository as an Organizational Diagram}
+
+Git histories are usually treated as records of code.
+
+They can also be read as records of organizational structure.
+
+A branch indicates that some work was allowed to proceed independently.
+
+A merge indicates that previously separate histories were judged
+compatible enough to share a future.
+
+A maintainer tree indicates delegated authority over an integration
+boundary.
+
+A long-lived divergence may indicate legitimate specialization, delayed
+integration, or organizational fracture.
+
+From this perspective, a repository graph is not merely a technical
+artifact.
+
+It is a partial fossil record of coordination.  The reading echoes Conway's
+observation that the structure of a system tends to mirror the communication
+structure of the organization that produces it~\cite{conway}.
+
+Read this way, Echo Chamber's graph records almost no coordination at all:
+five parent links, all in the tooling, and 256 histories that no one ever had
+to reconcile.
+
+
+\section{A More General Model}
+
+The same structure extends beyond software.
+
+Suppose a large collaborative project consists of work units
+
+\[
+W=\{w_1,\ldots,w_n\}.
+\]
+
+Define a dependency graph
+
+\[
+G=(W,E),
+\]
+
+where
+
+\[
+(w_i,w_j)\in E
+\]
+
+means that changes to \(w_i\) and \(w_j\) require coordination.
+
+If \(G\) is sparse, partitioning is relatively easy.
+
+If \(G\) is dense, independent development becomes harder because
+subsystems continually cross one another's boundaries.
+
+The problem of organizational architecture can therefore be expressed as
+finding a partition
+
+\[
+W=S_1\cup S_2\cup\cdots\cup S_k
+\]
+
+that minimizes costly cross-boundary dependencies while keeping each
+subproblem manageable.
+
+Schematically,
+
+\[
+\min_{\{S_i\}}
+\left[
+\lambda
+\sum_i C_{\mathrm{internal}}(S_i)
++
+\mu
+C_{\mathrm{cross}}(\{S_i\})
+\right].
+\]
+
+Too little partitioning produces coordination overload.
+
+Too much partitioning produces integration overload.
+
+Echo Chamber occupies the latter extreme.
+
+
+\section{The Satirical Limit}
+
+The experiment can now be understood as a limiting case.
+
+For \(n\) pages, it constructs \(n\) independent histories:
+
+\[
+P_i \mapsto B_i.
+\]
+
+Thus the partition has maximal granularity:
+
+\[
+|S_i|=1.
+\]
+
+At the same time, the actual dependency structure of the pages is a path
+together with a star:
+
+\[
+P_1\rightarrow P_2\rightarrow\cdots\rightarrow P_n,
+\]
+
+with every page also depending on the shared generator parameters.
+
+The repository topology therefore contradicts the semantic topology.
+
+Semantically, the pages form a path.  In the commit graph they form an
+antichain.  The path is nonetheless recoverable, because the naming
+convention of the reference namespace and the text of each page carry the
+order that the history does not.  The mismatch is therefore between two
+layers of the same repository: the layer version control reasons about, and
+the layer readers navigate.
+
+That mismatch is the source of the joke.
+
+It is also the experiment's principal structural result.
+
+
+\section{Representation Should Follow Dependency}
+
+The broader principle is straightforward:
+
+\begin{quote}
+The topology of collaboration should approximate the topology of
+dependency.
+\end{quote}
+
+Things that can change independently should be granted some degree of
+independence.
+
+Things that must be understood together should remain easy to observe
+together.
+
+Things that diverge temporarily need integration mechanisms.
+
+Things that never conflict do not gain much from being represented as
+conflicting histories.
+
+No representation will satisfy these conditions perfectly.  Technical
+boundaries, human expertise, institutional history, performance, and
+tooling all influence the actual partition.
+
+Nevertheless, the principle provides a useful test.
+
+When the structure of the tool introduces more dependencies than the
+underlying work contains, the tool has ceased merely to represent the
+project.  It has begun manufacturing coordination work.
+
+
+\section{Conclusion}
+
+Echo Chamber begins with a joke: write every page to its own Git branch.
+
+Git permits it.
+
+The repository works.
+
+Every page is committed.  Every history is addressable.  The set of branches
+can be cloned.  Nothing in the mechanics of distributed version control
+declares the representation invalid.
+
+Yet almost every ordinary operation becomes worse.
+
+That failure clarifies what successful branching accomplishes.
+
+The accounting of the construction is more specific than a verdict of
+awkwardness.  The commit graph contains five edges, all on the tooling
+branch, so the chambers have neither ancestry nor revisions.  Order, type,
+successor, boundaries, and the table of contents are rebuilt in ref names,
+commit subjects, page text, and the hosting interface, at added cost, while
+the identity of the document as a whole is absent.  And since every page is
+the output of one generator, histories that share no ancestry are
+nonetheless changed together, so the coordination that isolation was meant to
+remove returns as a broadcast update.
+
+Large collaborative projects do not branch merely because Git provides
+branches.  They create partially independent histories because the work
+itself contains partially independent processes.  Those histories allow
+unfinished states to remain local, reduce simultaneous coordination,
+establish review boundaries, encode responsibility, and permit many
+groups to proceed without requiring universal synchronization.
+
+The Linux kernel demonstrates the mature form of this architecture:
+developers work within subsystems; maintainers integrate local changes;
+maintainer trees feed higher-level trees; and accepted work eventually
+converges toward mainline.  Separation is useful precisely because it is
+structured around eventual integration.
+
+The crucial distinction is therefore not centralized versus distributed,
+nor few branches versus many branches.
+
+It is \emph{meaningful independence versus manufactured independence}.
+
+Echo Chamber manufactures independence where none is needed.  Large-scale
+collaborative development introduces independence where constant
+coordination would otherwise become prohibitive.
+
+The same mechanism can therefore be either absurd or indispensable.
+
+What changes is not Git.
+
+What changes is whether the topology of the repository corresponds to
+the topology of the work.
+
+
+% Verify page numbers, editions, and titles for all entries before submission.
+\begin{thebibliography}{99}
+
+\bibitem{kernel-process}
+Linux Kernel Documentation,
+\emph{How the Development Process Works},
+Documentation/process/2.Process.rst.
+Available from the Linux kernel documentation project.
+
+\bibitem{kernel-howto}
+Linux Kernel Documentation,
+\emph{HOWTO Do Linux Kernel Development},
+Documentation/process/howto.rst.
+Available from the Linux kernel documentation project.
+
+\bibitem{kernel-continuity}
+Linux Kernel Documentation,
+\emph{Linux Kernel Project Continuity},
+Documentation/process/conclave.rst.
+Available from the Linux kernel documentation project.
+
+\bibitem{kernel-soc}
+Linux Kernel Documentation,
+\emph{SoC Subsystem Maintainer Handbook},
+Documentation/process/maintainer-soc.rst.
+Available from the Linux kernel documentation project.
+
+\bibitem{kernel-pull}
+Linux Kernel Documentation,
+\emph{Creating Pull Requests},
+Documentation/maintainer/pull-requests.rst.
+Available from the Linux kernel documentation project.
+
+\bibitem{brooks}
+F.~P. Brooks, Jr.,
+\emph{The Mythical Man-Month: Essays on Software Engineering}.
+Addison-Wesley, 1975.
+
+\bibitem{conway}
+M.~E. Conway,
+``How Do Committees Invent?''
+\emph{Datamation}, vol.~14, 1968.
+
+\bibitem{parnas}
+D.~L. Parnas,
+``On the Criteria To Be Used in Decomposing Systems into Modules,''
+\emph{Communications of the ACM} 15(12), 1972, pp.~1053--1058.
+
+\bibitem{simon}
+H.~A. Simon,
+``The Architecture of Complexity,''
+\emph{Proceedings of the American Philosophical Society} 106(6), 1962,
+pp.~467--482.
+
+\bibitem{bush}
+V. Bush,
+``As We May Think,''
+\emph{The Atlantic Monthly}, July 1945.
+
+\bibitem{nelson}
+T.~H. Nelson,
+\emph{Literary Machines}, 1981.
+
+\bibitem{git-worktree}
+Git Documentation,
+\emph{git-worktree(1)}.
+
+\bibitem{git-merge}
+Git Documentation,
+\emph{git-merge(1)}, option \texttt{--allow-unrelated-histories}.
+
+\end{thebibliography}
+
+\end{document}
+

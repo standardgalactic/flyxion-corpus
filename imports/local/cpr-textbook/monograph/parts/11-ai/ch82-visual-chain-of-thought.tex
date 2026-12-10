@@ -1,0 +1,131 @@
+% parts/11-ai/ch82-visual-chain-of-thought.tex
+\chapter{Visual Chain of Thought}
+\label{ch:visual-cot}
+
+\epigraph{%
+  Reasoning aloud prevents the collapse
+  that silent reasoning suffers.%
+}{---}
+
+
+\begin{phenonote}
+When you reason aloud, something changes.
+The act of externalizing a thought makes
+it available for inspection in a way that
+inner thought is not. You can check it,
+correct it, build on it. The paper is not
+just a record of the reasoning; it is part
+of the reasoning. Removing it would not
+merely remove the record; it would remove
+an integral step in the process.
+\end{phenonote}
+
+\noindent
+Chain-of-thought (CoT) prompting improves reasoning
+by externalising intermediate steps as text. \parencite{sutton2018reinforcement,goodfellow2016deep}
+Visual CoT extends this to visuospatial reasoning:
+reasoning through diagrams, sketches, and spatial representations.
+The CPR account: CoT prevents the cumulative projection collapse
+that occurs in single-pass reasoning.
+
+\section{CoT as Anti-Collapse Mechanism}
+\label{sec:cot-anti-collapse-full}
+
+\begin{theorem}[CoT Anti-Collapse]
+\label{thm:cot-anti-collapse-full}
+For an $n$-step reasoning task,
+standard inference applies $n$ sequential projections
+with cumulative fiber entropy $\sum_{\ell} S_{\ell}$.
+Chain-of-thought with explicit intermediate tokens
+resets the fiber at each step to the entropy of the intermediate token distribution,
+reducing the cumulative collapse:
+\[
+  \Lambda_{\rm CoT}^{(n)} \le \Lambda_{\rm direct}^{1/n}.
+\]
+\end{theorem}
+
+\begin{proof}
+Without CoT: the $n$-step composition has fiber entropy
+$\sum_{\ell} S_{\ell}$ (\propref{prop:projection-composition}).
+With CoT: the model generates token $t_{\ell}$ at step $\ell$,
+which anchors the next projection at the entropy of $p(t_{\ell})$
+rather than the accumulated fiber entropy.
+The per-step fiber entropy is reset to $H(t_{\ell}) \le \max_{\ell} S_{\ell}$.
+Taking the product over $n$ steps gives the bound. \qed
+\end{proof}
+
+\section{Visual CoT}
+\label{sec:visual-cot}
+
+Visual chain-of-thought externalises reasoning into the visual modality:
+sketching a diagram, annotating an image, drawing inference steps.
+
+\begin{insight}[External Representations as Admissibility Anchors]
+  External representations (diagrams, notes, scratch work)
+  serve as admissibility anchors in the visual modality:
+  they provide a high-resolution record of intermediate steps
+  that the language model can refer back to.
+  The effective fiber entropy of each step is bounded by
+  the resolution of the external representation,
+  not by the model's internal representation capacity.
+  This is why humans solve hard spatial problems better
+  with paper than in their heads.
+\end{insight}
+
+\section{Self-Consistency Decoding}
+\label{sec:self-consistency}
+
+\begin{proposition}[Self-Consistency as Fiber Majority Vote]
+\label{prop:self-consistency}
+Generating $k$ independent CoT paths and taking the majority answer
+is equivalent to identifying the dominant connected component of the fiber:
+\[
+  \hat c_{\rm SC} = \argmax_c P(c \mid z_{\rm majority-component}).
+\]
+This reduces effective hallucination by focusing on
+the largest fiber component rather than the overall centroid.
+\end{proposition}
+
+\begin{proof}
+Generate $k$ independent CoT samples $\hat c_1, \ldots, \hat c_k$.
+Each $\hat c_i$ is drawn from the distribution
+$P(\hat c \mid z_{\rm fiber})$,
+where $z_{\rm fiber}$ is the overall centroid of the latent representation.
+The majority vote $\hat c_{\rm SC} = \text{mode}(\hat c_1,\ldots,\hat c_k)$
+concentrates on the mode of this distribution.
+For a fiber with a dominant component $C_{\rm major}$ (probability $p > 1/2$),
+the mode corresponds to the centroid of $C_{\rm major}$,
+which lies within $C_{\rm major}$ (not at the full fiber centroid).
+This is the dominant connected component: $\hat c_{\rm SC} \in C_{\rm major}$,
+which is a real concept (not a hallucination). \qed
+\end{proof}
+
+\section*{Exercises}
+
+\begin{enumerate}[label=\textbf{82.\arabic*.}, leftmargin=3em]
+
+\item
+Verify the CoT anti-collapse bound for a 3-step arithmetic problem:
+$15 \times 23 = ?$
+Compute the cumulative fiber entropy without CoT (one projection)
+and with CoT (three steps with intermediate tokens).
+
+\item
+Prove that self-consistency with $k$ samples
+reduces the false answer probability from $p$ (single sample)
+to approximately $\binom{k}{\lceil k/2\rceil}p^{\lceil k/2\rceil}$
+(majority vote error rate).
+
+\item
+For visual CoT: a robot solving a spatial navigation problem
+can either plan entirely in its language model (internal)
+or externalise its plan as a 2D map (external).
+Model the fiber entropy reduction from externalisation.
+
+\item
+Design a visual CoT benchmark for diagrams:
+tasks where humans naturally reach for paper
+and where internal-only reasoning frequently fails.
+Connect each failure mode to a specific type of projection collapse.
+
+\end{enumerate}

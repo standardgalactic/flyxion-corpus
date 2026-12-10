@@ -1,0 +1,1520 @@
+\documentclass[11pt,a4paper,notitlepage]{report}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1.15in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs,tabularx,longtable,array}
+\usepackage{listings}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{definition}{Definition}[chapter]
+\newtheorem{proposition}[definition]{Proposition}
+\newtheorem{corollary}[definition]{Corollary}
+\theoremstyle{definition}
+\newtheorem{requirement}[definition]{Requirement}
+\newtheorem{invariant}{Invariant}
+\newtheorem{example}[definition]{Example}
+
+\lstset{basicstyle=\ttfamily\small,frame=single,columns=fullflexible,keepspaces=true,breaklines=true,aboveskip=1em,belowskip=1em}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\must}{\textsc{must}}
+\newcommand{\mustnot}{\textsc{must not}}
+\newcommand{\should}{\textsc{should}}
+\newcommand{\may}{\textsc{may}}
+\emergencystretch=2em
+
+\title{Revision-Native Media\\[0.4em]
+\large Persistent Identity, Continuous Mastering, and the Architecture of Audiovisual Publication}
+\author{Flyxion\\ \small Independent Researcher}
+\date{November 2026\\ \small Draft Specification, Version 0.8}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent Conventional video publishing treats a recording as finished at the moment of upload. Corrections require new uploads, references expressed as timestamps decay when the material changes, alternative edits duplicate their sources, separately published streams cannot be played together, and the company that hosts a work controls what is placed before, inside, and around it. This monograph specifies a publishing architecture in which a work has a durable identity, its states are immutable and signed compositions of independently addressed source materials, and every playable file is a derived realization of one such state. Four properties are kept distinct: who committed to material, whether it has changed, whether a rendition realizes its composition, and whether the viewer permitted the particular use being made of it. The specification defines passage lineage and a procedure for resolving old references that reports alteration, ambiguity, and withdrawal explicitly. It defines temporal correspondences that permit separately hosted recordings, soundtracks, transcripts, and camera views to be synchronized, and a proposal mechanism through which other people can contribute repairs, translations, and alternative cuts. Resistance to inserted advertising is treated as a structural requirement: a conforming player emits only sequences of presentation events that the viewer's selections and actions authorize, the document formats contain no means of compelling attention or reporting behaviour, and discovery services may not sell position. The limits of these guarantees are stated and, where possible, proved. Arrangements are described for meeting the costs of storage, transmission, processing, moderation, and preservation without charging for capabilities already present on the viewer's device. No technical rule can determine whether an author was paid to say something, and no slogan can bind an institution. The architecture therefore combines verification, disclosure, exit, independent implementation, and governance constraints that outsiders can check.
+\end{abstract}
+
+\vspace{1.6em}
+\noindent\textbf{Keywords:} version control; digital publishing; video; provenance; content addressing; synchronization; collaborative editing; advertising; protocol governance
+
+\newpage
+\tableofcontents
+
+\chapter{Purpose and Scope}
+
+\section{The Condition Being Addressed}
+
+A published video is ordinarily a single encoded object attached to a single page. The recording, the edit, the soundtrack, the captions, and the surrounding presentation are fused at the point of release, and the fusion is administered by whoever operates the page. An author who discovers a false statement at the fourteenth minute may add a note beneath the video, publish a second video explaining the first, or remove the whole publication and lose the address through which others cited it. A viewer who wants the same lecture with the music removed, with the camera held on the demonstrator's hands, or with a transcript on a second screen has no general means of asking for it. A person who marked a position in the recording holds a number of seconds that will point somewhere else as soon as anything earlier in the file is changed. A person who listens while working holds a license, in practice, to hear whatever the host chooses to splice into the stream.
+
+These defects share a structure. Each follows from treating the playable file as the authoritative object, so that identity, history, composition, and presentation have nowhere else to reside. Software development addressed an analogous problem by distinguishing a repository, which records sources and their history, from a build, which is produced from a particular recorded state \cite{chacon2014}. Typeset scholarship makes a similar distinction between source files and a compiled document. The present specification applies the distinction to audiovisual publication and then examines what must be added because recordings have properties that program text lacks: they extend in time, they are expensive to transform, their meaning is poorly captured by line differences, and they are consumed continuously by people who are not looking at the editing tools.
+
+Video is the most demanding case and supplies many of the examples, but the architecture concerns any publication that unfolds in time. A podcast or audiobook is a composition with audio tracks and text. A documentary archive needs durable identity and honest history for material that may be annotated for decades. An educational repository depends on repair, translation, and stable citation. A recorded performance may offer several views of one event, and collaborative scholarship may join recordings, manuscripts, and commentary held by different institutions. None of these requires a video platform, and an implementation limited to sound can satisfy the listening profile of Chapter~\ref{ch:conf} in full.
+
+\section{Design Goals}
+
+The architecture has six goals. A work keeps one identity while its contents change. Every released state remains distinguishable and, subject to lawful and ethical removal, recoverable. A reference made against one state either resolves correctly against another or says why it cannot. Recordings, soundtracks, text, and views are separable resources that may be recombined and synchronized, including across independent hosts. People other than the original author can contribute work without obtaining control over the publication. Finally, no party standing between author and viewer can add material to a presentation, demand attention as a condition of playback, or turn the act of watching into a supply of behavioural records.
+
+\section{Matters Outside the Specification}
+
+The specification does not describe a hosting company, a social network, a recommendation product, or a means of paying creators at scale. It does not require generative reconstruction of any medium. It does not guarantee that published statements are true, that authors disclose their interests honestly, or that a work will remain available when nobody is willing to store it. It does not attempt to prevent a viewer from recording what a device plays. Where the text identifies a problem that verification cannot solve, the problem is recorded as a limit rather than assigned to a future mechanism.
+
+\section{Status and Conventions}
+
+This is a design specification. No conforming implementation exists, and the numerical bounds and formats given here have not been tested in operation. The words \must, \mustnot, \should, and \may\ in numbered requirements carry the meanings assigned by the standard requirement keywords \cite{rfc2119,rfc8174}. An \emph{invariant} is a requirement that no later version of the protocol may weaken while retaining its name; the invariants are collected in Chapter~\ref{ch:governance}. Statements labelled as propositions are proved under the assumptions written with them, and their force extends no further than those assumptions.
+
+\chapter{Terms and System Model}
+
+\section{Participants}
+
+\begin{definition}[Participants]
+An \emph{author} is a holder of signing keys authorized to advance the official history of a work. A \emph{contributor} submits proposed changes. A \emph{host} stores and transmits data. An \emph{index} answers queries about works. A \emph{client} is software that retrieves, verifies, and presents works on behalf of a \emph{viewer}, who is the person watching, listening, or reading.
+\end{definition}
+
+One person or organization may occupy several of these positions, but the protocol assigns powers to positions. A host that is also an author may change a work only through the author's signed history, and its possession of the stored bytes confers no editorial authority. An index may order or omit results according to its published method, but it cannot alter the works it lists. The viewer is the only participant entitled to decide, for a given session, which permitted material is presented.
+
+\section{Objects}
+
+\begin{definition}[Asset]
+An \emph{asset} is a finite immutable sequence of bytes together with a declared media type. Its identifier is a cryptographic digest of the bytes.
+\end{definition}
+
+The initial digest function is SHA-256 \cite{fips180}, and every identifier carries the name of its function so that a later one can be introduced without reinterpreting old records. An asset may hold a recording, an image, a font, a transcript, a subtitle track, or the source of an animation. Because the identifier is derived from the content, any holder can serve an asset and any recipient can check it, which separates the question of whether bytes are correct from the question of who supplied them. Content addressing of this kind underlies distributed version control and peer storage systems \cite{chacon2014,benet2014}.
+
+\begin{definition}[Work]
+A \emph{work} is a publication identity $I$, established by a signed founding record that names the keys authorized to extend its history.
+\end{definition}
+
+The identifier $I$ is the digest of the founding record. It therefore survives changes of host, domain name, title, duration, and contents. Human-readable addresses are aliases resolved to $I$; an alias may be lost or reassigned without altering the identity it once named, and a client \must\ display a change in what an alias resolves to.
+
+\begin{definition}[Composition and revision]
+A \emph{composition} $C$ is a document specifying which intervals of which assets are presented, on which tracks, at which times, and with which transformations. A \emph{revision} $r$ is a signed record binding a composition $C_r$ to a work, to the revision or revisions it succeeds, and to the lineage information described in Chapter~\ref{ch:revision}.
+\end{definition}
+
+\begin{definition}[Rendition]
+Given a rendering profile $p$, which fixes codec, resolution, channel layout, language selection, and related parameters, a \emph{rendition} is a playable asset
+\begin{equation}
+V_{r,p} = \operatorname{Render}(C_r, p).
+\end{equation}
+\end{definition}
+
+A work can accordingly be summarized as $W=(I,G,\mathcal{R},h)$, where $G$ is the directed graph of dependencies among assets and compositions, $\mathcal{R}$ is the set of revisions ordered by succession, and $h \in \mathcal{R}$ is the head that the author currently designates for general viewing. The graph $G$ is the union of the dependency closures of all revisions. Two encodings of one composition are two renditions of one edition. Two compositions that sound alike may nevertheless assert different things and are then different editions, whatever their acoustic similarity.
+
+\section{Time}
+
+Floating-point seconds are unsuitable as the stored measure of position, because repeated conversion accumulates error and because different software rounds differently. A position within an audio asset is an integer sample index at the asset's declared sampling rate. A position within a video asset is an integer count in a rational time base declared by the asset. A \emph{presentation time} on a composition's timeline is a rational number of seconds. All intervals are half open, written $[a,b)$, so that adjacent intervals share no instant.
+
+Sample positions are only meaningful relative to a definite decoding. Lossy formats carry encoder delay and padding that decoders have not always handled alike, so an interval of a compressed recording may denote slightly different audio under different software. A recording used for exact reference \should\ therefore be ingested by decoding it once into a lossless representation, such as FLAC \cite{rfc9639}, whose decoded samples are then the asset to which positions refer. The compressed original is retained as a separate asset with a derivation record connecting the two. For audio distributed to listeners, efficient lossy codecs such as Opus \cite{rfc6716} remain appropriate, since a listener's rendition need not be the object against which references are defined.
+
+\section{Canonical Records and Signatures}
+
+\begin{requirement}[Canonical serialization]
+Every signed record \must\ be serialized by a deterministic canonical form before hashing, and the initial form is the JSON Canonicalization Scheme \cite{rfc8785}. A record \mustnot\ contain duplicate keys, non-finite numbers, or fields not defined by its declared schema version.
+\end{requirement}
+
+\begin{requirement}[Numeric normal form]\label{req:num}
+Integers in signed records \must\ lie in $[-(2^{53}-1),\,2^{53}-1]$, the range that interchange formats based on double precision represent exactly; a later schema needing more \must\ encode them as canonical decimal strings under a new version. A rational number \must\ be a pair $[n,q]$ of such integers with $q>0$ and $\gcd(|n|,q)=1$, with zero written $[0,1]$. Records in any other form are rejected, so that $[2,4]$ cannot denote a coordinate distinct from $[1,2]$.
+\end{requirement}
+
+Signatures initially use Ed25519 \cite{rfc8032}. A founding record names one or more authorized keys and the threshold required to change that set. Key rotation is itself a record in the history. Loss of all keys ends the official history without destroying it; others may continue from the last revision only as a derivative work. Compromise of a key permits forged revisions until it is revoked, and revisions signed after the declared moment of compromise \must\ be flagged by clients that learn of the revocation. Neither signature nor digest establishes who a person is. The binding of a key to a human or institution rests on evidence outside the protocol, which provenance standards such as the specification of the Coalition for Content Provenance and Authenticity treat through certificate-based trust lists \cite{c2pa2026}. This architecture permits such attestations as optional attachments and does not require an author to disclose a legal identity.
+
+\chapter{Compositions}
+
+\section{Clips, Occurrences, and Tracks}
+
+\begin{definition}[Clip occurrence]
+A \emph{clip occurrence} is a tuple $o=(k, a, [m,n), \tau, \rho, \chi, \eta)$, where $k$ is an identifier unique within the work, $a$ is an asset, $[m,n)$ is a source interval, $\tau$ is the presentation time at which the interval begins, $\rho>0$ is a rational playback rate, $\chi$ is a track, and $\eta$ is a finite ordered list of declared transformations.
+\end{definition}
+
+With source rate $f$ samples per second, the occurrence covers presentation interval $[\tau,\ \tau+(n-m)/(f\rho))$, and in the absence of transformations that alter time, source sample $j\in[m,n)$ is presented at
+\begin{equation}
+t_o(j)=\tau+\frac{j-m}{f\rho}.
+\end{equation}
+The identifier $k$ names this particular use of the material. The same source interval may appear twice in one composition, as when a demonstration is replayed, and the two uses then carry different identifiers. An identifier is retained in a successor revision only while the occurrence refers to the same asset and its source interval overlaps the earlier one; any other change creates a new identifier connected to the old through lineage.
+
+\section{Passages}
+
+\begin{definition}[Passage]
+A \emph{passage} is a named set of occurrence intervals that an author treats as a unit of discourse or demonstration, together with optional text, references, and descriptive attributes.
+\end{definition}
+
+A passage might be a sentence with its narration and illustration, a step in a repair, or a movement in a performance. Passages may nest into sections and chapters. They are editorial objects: nothing in a waveform determines where one ends. Automatic transcription and caption cues, for instance in WebVTT \cite{webvtt}, supply a provisional segmentation that the author may merge, divide, or move.
+
+\section{Three Textual Layers}
+
+Spoken material requires the system to keep apart three texts that are easily confused. The \emph{observed transcript} records what is judged to be audible in a recording, with the method of judgment declared. The \emph{edited transcript} is a reading version in which hesitations, errors, and spelling may be corrected. The \emph{authorized script} states what the author now wishes the passage to say, including wording that no recording yet contains. Each is a separate asset aligned to occurrences.
+
+\begin{requirement}[Textual honesty]
+A client \mustnot\ present an edited transcript or authorized script as a record of audible speech. Where the authorized script differs from the observed transcript of the presented audio, the difference \must\ be available to the viewer. A change to text \mustnot\ be recorded as a change to a recording.
+\end{requirement}
+
+An author may therefore correct a sentence in text immediately and record the new narration later. In the interval, a reader sees the correction and a listener can be told that the audio has not yet caught up. If a synthetic voice supplies the new narration, the derived asset \must\ declare that it is synthetic and name the method class, since a listener may reasonably care whether a person spoke the words.
+
+\section{Transformations and Derivations}
+
+\begin{definition}[Derivation]
+A \emph{derivation} is a signed record $d=(a, a', \phi, \delta)$ stating that asset $a'$ was produced from asset $a$ by a described process $\phi$, with a \emph{time map} $\delta$ relating positions of $a$ to positions of $a'$.
+\end{definition}
+
+Noise removal, equalization, colour correction, background replacement, and restoration all yield new assets. Without a derivation record, each would sever every exact reference into the material even when no word or action had changed. The time map is a finite list of segments, each pairing a source interval with a target interval under an affine relation, with source or target gaps recorded explicitly. A pure filter has a single segment with unit slope and zero offset, apart from any declared latency. A record of this kind is an assertion by its signer. A verifier \may\ test it, for example by cross-correlating short windows of the two assets and rejecting a map whose implied offsets disagree with the observed ones beyond a declared tolerance, but passing such a test shows temporal correspondence only and not equivalence of content.
+
+Transformations listed in $\eta$ are applied at render time and \must\ be drawn from a registry whose entries fix their parameters and behaviour. A transformation that cannot be reproduced from its declaration, including most operations performed by learned models, \must\ be materialized as a derived asset, so that the composition refers to its actual output and does not depend on a model that may change or disappear. Systems for reproducible software builds provide the relevant discipline: an output is reproducible only when inputs, tools, and parameters are all fixed \cite{reproducible}.
+
+\section{Continuous Mastering}
+
+The separation of sources from renditions allows a publication to improve after release. An author may publish a plain recording on the day it is made, then later repair damaged audio, correct lighting, remove a visible microphone where the picture permits it, add diagrams, replace the visual track while keeping the spoken argument, or record a passage again. These operations are ordinary revisions. None obliges the author to treat the recording room as the permanent setting of the work. Restoration has limits that the record should acknowledge: clipped peaks, occluded objects, and unrecorded sounds can be estimated or replaced, and an estimate is a new creation whose derivation declares it as such.
+
+\section{Multiple Observations of One Event}
+
+A tutorial may be recorded by ten cameras, several microphones, and a screen capture. These are independent observations of one event, each with its own clock. An \emph{event timeline} is a reference timeline to which each observation is aligned by a correspondence as defined in Chapter~\ref{ch:sync}. A \emph{cut} is then a function from event time to a layout, where a layout selects one or more views and audio sources and arranges them. The author's official production is one cut. A viewer with permission to access the sources may hold the view on the demonstrator's hands, show an overhead camera beside a screen capture, or follow another contributor's cut. Because a cut contains only selections and layout, publishing a second one costs a small document and no duplicate footage.
+
+\begin{requirement}[Source access]
+Publication of a rendition \mustnot\ be taken to grant access to its sources. Each asset carries an access and licensing declaration, and a composition that depends on an inaccessible asset \must\ report the dependency rather than substitute other material.
+\end{requirement}
+
+\section{Audio Stems}
+
+\begin{definition}[Stem set]
+A \emph{stem set} is a collection of time-aligned audio assets $x_1,\dots,x_n$, labelled by function, with a declared mixing rule that produces the author's mix.
+\end{definition}
+
+Typical labels are dialogue, narration, music, ambience, mechanical sound, performed effects, and sudden loud events. Where the mixing rule is linear, a personal mix is
+\begin{equation}
+y(t)=\sum_{i=1}^{n} g_i(t)\,x_i(t),
+\end{equation}
+with viewer-controlled gain functions $g_i$, and the author's mix is recovered by the author's gains. Where the finished soundtrack was produced by a nonlinear mastering chain $M$, such as compression or limiting applied to the sum, the composition \must\ declare whether $M$ is to be applied after the viewer's gains. Applying it preserves loudness behaviour but changes how the remaining stems respond when one is removed; omitting it yields a mix that differs from the released one even at the author's gains. Either choice is legitimate when stated.
+
+A viewer who works all day to recorded speech, shares a room, or is distressed by sudden noise needs to lower explosions or gunfire without abandoning the work. Where stems exist this is a gain setting. Where they do not, two weaker instruments remain. A \emph{gain envelope} is a small document listing intervals and attenuations relative to an identified rendition; it carries no audio and can be exchanged independently. A reconstructed mix, made by source separation or manual editing, is a derivative asset that \must\ disclose its origin, since separation can leave artifacts and can remove wanted sound. Clients \should\ also offer a local dynamic range limiter that requires no document from anyone. Loudness measurement and normalization \should\ follow an established broadcast recommendation \cite{ebur128}, so that two editions can be compared on a common scale.
+
+\chapter{Revision, Lineage, and Reference}\label{ch:revision}
+
+\section{Revision Records}
+
+A revision is immutable. Correcting a revision means publishing a successor. For revision $r$ with canonical body $D_r$, the revision identifier is
+\begin{equation}
+H_r = \operatorname{Hash}(D_r),
+\end{equation}
+where $D_r$ contains the work identifier, the identifiers of all predecessor revisions, the digest of $C_r$, the lineage record, the author's description, a claimed time of publication, and the signing key. Since predecessor identifiers are inside the hashed body, each identifier commits to the whole ancestry. Branches are expressed by two revisions naming one predecessor, and merges by one revision naming several.
+
+\begin{definition}[Head record]
+A \emph{head record} is a signed statement $(I, H_r, s)$ designating $H_r$ as the current revision of work $I$, with a strictly increasing sequence number $s$.
+\end{definition}
+
+The address of a work resolves to the revision named by its latest head record. An address that includes $H_r$ resolves to that revision or to an explicit statement of its unavailability. A client \mustnot\ accept a head record whose sequence number is lower than one it has already accepted for the same work, which prevents a host from silently reverting a viewer to an older state.
+
+\section{Lineage}
+
+Persistent passage names do not by themselves establish continuity. A name can be kept on material that has been wholly replaced, and material can survive while its name is discarded. Continuity must be stated by a relation and, for exact positions, grounded in the source material.
+
+\begin{definition}[Lineage record]
+Let $P_r$ and $P_s$ be the passage sets of a predecessor $r$ and successor $s$. A \emph{lineage record} is a tuple $(E, X, N, F)$ with typed edges $E \subseteq P_r \times P_s \times K$, a deleted set $X \subseteq P_r$, an inserted set $N \subseteq P_s$, and \emph{occurrence edges} $F$ from occurrences of $r$ to occurrences of $s$, where $K$ is the set of edge types. An occurrence edge is valid only between passages joined by an edge in $E$ and between source intervals that overlap in the same asset or in assets joined by derivation.
+\end{definition}
+
+\begin{requirement}[Total accounting]
+Every $u\in P_r$ \must\ either be the source of at least one edge or belong to $X$, and not both. Every $v\in P_s$ \must\ either be the target of at least one edge or belong to $N$, and not both.
+\end{requirement}
+
+The requirement turns omission into an error that software can detect. Cardinality alone does not describe what happened, since preservation, replacement, and reordering all connect one passage to one passage. The edge types therefore distinguish them.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}llL@{}}
+\toprule
+Edge type & Shape & Condition checked by a verifier \\
+\midrule
+\texttt{preserved} & one to one & Identical assets, source intervals, and transformations \\
+\texttt{moved} & one to one & As preserved, with a different relative order \\
+\texttt{derived} & one to one & Assets connected by derivation records covering the intervals \\
+\texttt{replaced} & one to one & No material condition; the edge is an editorial assertion \\
+\texttt{split} & one to many & Two or more edges from one source \\
+\texttt{joined} & many to one & Two or more edges into one target \\
+\texttt{recomposed} & many to many & No material condition \\
+\bottomrule
+\end{tabularx}
+\caption{Lineage edge types. A type with a material condition may be rejected when the condition fails.}
+\end{table}
+
+Lineage is distinct from equivalence. An author may replace an argument by its denial and correctly record that the new passage succeeds the old one. Textual identity, acoustic identity, compositional identity, and claimed sameness of meaning are separate relations, and only the first three can be checked mechanically.
+
+\section{References}
+
+\begin{definition}[Reference]
+A \emph{reference} is a tuple $b=(I, H_r, u, k, a, j, e)$ naming a work, a revision, a passage, a clip occurrence, a source asset, a source position $j$, and an optional end position $e$.
+\end{definition}
+
+Comments, citations, bookmarks, annotations, and playback positions are all stored as references. The occurrence identifier records which use of repeated material was meant. The revision identifier records the context in which the reference was made, which remains part of its meaning even after it has been migrated.
+
+\section{Three Kinds of Continuity}
+
+Finding the same stored sample in a later revision does not show that a reference continues to mean what it meant. An interviewee's words can be cut from an answer that rejected a proposal and reused in a montage that appears to support it. The bytes survive and the object of the citation does not. Source identity, editorial descent, and surrounding context are therefore established and reported separately, as attributes of candidates, and none of them is a stage whose success ends the search for others.
+
+\section{The Evidence Set}
+
+Two resolvers can agree only if they reason from the same records.
+
+\begin{definition}[Evidence set]
+For a reference made at revision $r$ and a target $s$, the \emph{evidence set} $\Xi_{r,s}$ consists of the revisions, compositions, and lineage records on every path from $r$ to $s$, together with every derivation record named by those revision records and signed by a key authorized for the work. Where no path joins them, $\Xi_{r,s}$ consists of $r$ and $s$, their compositions, and the derivation records those two revisions name; it contains no lineage, and so supports no witness.
+\end{definition}
+
+Derivations published by others may be added by the viewer; a result then identifies the enlarged set. If any member of $\Xi_{r,s}$ cannot be obtained, the result is marked \emph{incomplete} and names what is missing. A work-independent target is \textsf{Unrelated} unless a declared derivative relation connects it to the source.
+
+\section{Paired Lineage}
+
+Passage descent and occurrence descent established separately, perhaps on different branches, do not add up to one history. Both are therefore followed together.
+
+\begin{definition}[Paired step and witness]
+Let $r'$ be an immediate successor of $r_0$ with lineage record $(E,X,N,F)$ relative to $r_0$. A \emph{paired step} $(u,k,j) \to (v,\ell,j^{*})$ exists if $k$ belongs to passage $u$ and $\ell$ to passage $v$; $(u,v,\kappa)\in E$ for some type $\kappa$; either $\ell=k$ with the retention condition of Chapter 3 or $(k,\ell)\in F$; and position $j^{*}$ in the source interval of $\ell$ equals $j$ where the asset is unchanged, or is the image of $j$ under the composed time maps of a derivation path in $\Xi_{r,s}$ that leads from the old asset to the new one and repeats no asset. A \emph{witness} is a chain of paired steps along a single revision path, recording at each step the revision, passage, occurrence, position, and derivation path used.
+\end{definition}
+
+A step may therefore carry several derivation records, as when a recording is cleaned and then equalized between two published revisions. Requiring an intermediate revision for each record would make continuity depend on how often an author happened to publish.
+
+\section{Point Resolution}
+
+\begin{definition}[Candidate]
+A \emph{candidate} is a tuple $c=(o, j', \gamma, \omega, \varepsilon, A)$: a target occurrence $o$, a target position $j'$, a derivation path $\gamma$ (empty for the original asset), a witness $\omega$ (possibly absent), an uncertainty $\varepsilon$, and an attribute set $A$.
+\end{definition}
+
+The resolver \must\ always enumerate both kinds of candidate. The first kind takes every occurrence in $C_s$ that draws from asset $a$ and contains $j$. The second takes every derivation path in $\Xi_{r,s}$ from $a$ that repeats no asset, and every occurrence of its final asset containing the image of $j$. Every witness ending at a candidate's occurrence and position is attached to it. Candidates may be consolidated only when occurrence and exact rational position coincide, and the consolidated entry retains all paths and witnesses. Two paths that reach different positions within one occurrence yield two candidates.
+
+The attributes are independent: \emph{source identity}, when $\gamma$ is empty; \emph{derived correspondence}, when it is not; \emph{occurrence continuity}, when a witness is present whose derivation paths, taken in order, concatenate to $\gamma$; and \emph{contextual continuity}, defined below, which presupposes occurrence continuity. The result also lists every descendant passage of $u$.
+
+\begin{definition}[Structural summary]
+The summary of a complete result is the first that applies. With exactly one candidate having occurrence continuity: \textsf{Continued} if it has source identity and contextual continuity, \textsf{Processed} if it has derived correspondence, and otherwise \textsf{Recontextualized}. With several having occurrence continuity: \textsf{Ambiguous}. With none, but candidates present: \textsf{Rediscovered} if there is one and \textsf{Ambiguous} if several. With no candidates: \textsf{Altered} if $u$ has a descendant in $s$, and \textsf{Withdrawn} if it has none.
+\end{definition}
+
+A copy of original bytes in an appendix therefore cannot hide a restored passage: both are candidates, and only the restored one carries a witness. Where no path leads from $r$ to $s$, no witness exists and source attributes alone are available. Resource limits on path enumeration are permitted, but a truncated enumeration \must\ be reported as incomplete and \mustnot\ receive a summary asserting uniqueness.
+
+\subsection*{Derivation Evidence}
+
+A derivation record is \emph{declared}; it is additionally \emph{supported} or \emph{contradicted} with respect to a named test, parameters, and verifier. The candidate set is computed from declarations alone, so that optional testing cannot change what exists. Eligibility for automatic navigation or annotation migration is a second stage, in which the viewer's policy states which tests are required and how contradiction is treated. The default excludes any candidate resting on a contradicted record and displays it with that reason.
+
+\subsection*{Context}
+
+Neighbouring passages are not well defined when passages nest, overlap, or run on several tracks. Context is defined from the timeline.
+
+\begin{definition}[Contextual projection]
+Let $t$ be the presentation time of the referenced position in $r$, and let $[h_0,h_1)$ be the least interval containing the referenced passage. For a margin $\mu\ge 0$, put $\alpha=t-h_0+\mu$ and $\beta=h_1-t+\mu$. The \emph{window} is the half-open interval $[t-\alpha,t+\beta)$. A \emph{portion} is the intersection of the window with the half-open presentation interval of an occurrence, on any track, when that intersection has positive length. It records asset, source interval, start and end relative to $t$, rate, track, role, transformations, layout, gain, applicable mastering chain, text layers, and declarations. Two portions are \emph{joinable} if the first ends where the second begins in both presentation time and source position and every other recorded attribute is equal. Portions are taken in canonical order, and each is joined to the first earlier chain to which it is joinable. The \emph{projection} $\Gamma_r(t,\alpha,\beta)$ is the canonically sorted list of the resulting chains, together with the durations by which the window extends before the start of the programme and after the latest end of any occurrence. Identifiers and absolute programme time are omitted.
+\end{definition}
+
+A candidate has contextual continuity if it has occurrence continuity and source identity, its occurrence has the same rate as the referenced occurrence, and $\Gamma_s(t',\alpha,\beta)=\Gamma_r(t,\alpha,\beta)$, where $t'$ is its presentation time. The margin defaults to ten seconds, a provisional value, and a reference \may\ record another or a named wider section, whose bounds then replace $[h_0,h_1)$. Because every presentation attribute outside the stated omissions is compared, a changed playback rate or a move to a background track is detected. Dividing an occurrence into contiguous parts that are otherwise identical leaves the projection unchanged, in agreement with the comparison of traces in Chapter~\ref{ch:sem}; a division that also separates text layers or declarations is detected. This remains a statement about the composition and does not establish that meaning is unchanged.
+
+\begin{proposition}[Determinacy]\label{prop:determinacy}
+Two resolvers that implement these definitions without truncation, given the same reference, target, margin, and evidence set, produce the same candidates, attributes, and summary.
+\end{proposition}
+
+\begin{proof}
+The occurrences of $C_s$ are finite. Derivation paths repeating no asset in a finite record set are finite, as are revision paths in a finite acyclic graph and chains of paired steps along them. Positions are computed in exact rational arithmetic. Each attribute is a predicate on these objects and the summary is a function of the attributed set. No step depends on search order or on an optional test.
+\end{proof}
+
+\begin{proposition}[Source coordinate preservation]
+Suppose digests are collision resistant and the client has verified the assets and composition of $s$. If a candidate has source identity, then its occurrence draws from the asset designated by the reference and its source interval contains $j$.
+\end{proposition}
+
+\begin{proof}
+Source identity requires an empty derivation path, so the occurrence names the identifier $a$ and $j'=j$ lies in its source interval. Under collision resistance, verified bytes bearing that identifier are the bytes designated when the reference was made.
+\end{proof}
+
+\begin{proposition}[Sample correspondence under identity rendering]
+Suppose in addition that the occurrence has an empty transformation list, rate one, no overlapping occurrence on any audio track, no gain or mastering chain, output at the asset's sampling rate without resampling, and a decoder that seeks sample accurately in a lossless asset. Then the sample the client submits for output at presentation time $t_o(j)$ equals stored sample $j$ of $a$.
+\end{proposition}
+
+\begin{proof}
+Under the stated conditions the render function over the neighbourhood of $t_o(j)$ is the identity on the stored samples with the index translation given by $t_o$. Evaluating it at $t_o(j)$ yields sample $j$.
+\end{proof}
+
+Resampling, time stretching, cross fading, mixing, filtering, and approximate seeking each break the hypothesis, and the audio device lies beyond it.
+
+\section{Coordinates and Intervals}
+
+Resolution keeps positions as exact rationals, using arithmetic of whatever precision composition requires and serializing large results as decimal strings. A map such as $\delta(j)=\tfrac32 j+\tfrac14$ therefore needs no rounding. Containment in half-open intervals is tested on the rational value. Only a rendering or seeking operation rounds, by taking the greatest integer sample not exceeding the coordinate, and the rounding is reported.
+
+A reference with end position $e$ designates an ordered list $J=(J_1,\dots,J_n)$ of source intervals, each belonging to a named passage and occurrence. The resolver partitions it at every position corresponding to a boundary of an occurrence or of a time-map segment, whether that boundary lies in the target, in the revision of the reference, or in any other revision of $\Xi_{r,s}$, pulled back along every derivation path. Intermediate revisions cannot be ignored. Material trimmed in one revision and restored in the next has the same candidates on both sides of the cut and different witnesses.
+
+Resolution is defined here for time maps that increase on every segment; a record with any other segment is reported as unsupported. For each part of the partition the resolver enumerates candidates at its first position, which is also the position at which context is evaluated. Two correspondences are consolidated only if they reach the same occurrence by the same map over the whole part, so that maps which merely cross at one position remain distinct.
+
+\begin{definition}[Coherent selection]
+A \emph{coherent selection} chooses one candidate for every part such that either no member has a witness, or every member has one and all lie on a common revision path; one derivation path can be chosen for each member so that parts from the same original asset use identical records wherever the domains of those records meet; original order is preserved; and parts adjacent in the original presentation remain adjacent on the same track.
+\end{definition}
+
+A selection that joined a part linked by lineage to a part merely found again would present two kinds of evidence as one, and is therefore not coherent. Call a coherent selection \emph{witnessed} if its members have witnesses.
+
+\begin{definition}[Interval summary]
+The summary of a complete interval result is the first that applies. With exactly one witnessed coherent selection: \textsf{Continued} if every member has source identity and contextual continuity, \textsf{Processed} if some member has derived correspondence, and otherwise \textsf{Recontextualized}. With several witnessed: \textsf{Ambiguous}. With none witnessed, but coherent selections present: \textsf{Rediscovered} if there is one and \textsf{Ambiguous} if several. With no coherent selection but at least one part having a candidate: \textsf{Fragmented}. With no candidates: \textsf{Altered} if a referenced passage has a descendant in $s$, and \textsf{Withdrawn} otherwise.
+\end{definition}
+
+\begin{proposition}[Agreement of points and intervals]
+Let an interval reference consist of a single part that the partition does not divide, and let $j$ be a position in it at which no two distinct candidate maps coincide. Then the interval summary equals the point summary at $j$.
+\end{proposition}
+
+\begin{proof}
+Between boundaries, containment in every occurrence and time-map segment is constant, so the occurrences reached, their derivation paths, and the existence of witnesses are constant. Context requires equal rates and source identity; the presentation times $t$ and $t'$ then advance together, and every quantity compared by the two projections is either absolute in source position or relative to those times, over windows whose bounds are fixed relative to the composition. A coherent selection of one part is a single candidate, and the clauses of the interval summary correspond one for one to those of the point summary.
+\end{proof}
+
+Local uniqueness of every part is not sufficient for continuity. The report states the numbers of witnessed and unwitnessed coherent selections and gives two coverage figures over the original reference: \emph{sample coverage}, the fraction of original samples with a candidate, and \emph{duration coverage}, the corresponding fraction of original source time. A reference made of one second at 48 kHz that survives and one second at 8 kHz that does not has sample coverage $6/7$ and duration coverage $1/2$. It also reports multiplicity, order changes, and discontinuities. A point result \mustnot\ be presented as an interval result.
+
+\section{Annotation Migration}
+
+Structural facts do not settle which annotations should follow them. A warning about a loud sound survives a change of argument; a statement that a passage is promotional may not, as when the same recording is later examined as an example of misleading advertising.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}lL@{}}
+\toprule
+Annotation basis & Default condition for automatic application \\
+\midrule
+Acoustic property & Source identity, or derived correspondence with a supporting test of the relevant property \\
+Textual correction & Source identity and unchanged relevant text layer \\
+Rhetorical or commercial function & Occurrence and contextual continuity \\
+Citation & Contextual continuity \\
+Personal bookmark & Policy chosen by the viewer \\
+\bottomrule
+\end{tabularx}
+\caption{Migration bases. An annotation with no declared basis requires contextual continuity.}
+\end{table}
+
+Every annotation declares its basis, and the viewer \may\ substitute a stricter or looser condition. Interval annotations are applied automatically only to a selection satisfying the condition on every part that is the sole witnessed coherent selection, or, where the condition requires no witness, the sole coherent selection. Declarations carried by the target revision itself apply independently of any migration.
+
+\section{Branching Histories}
+
+A merge revision \must\ carry a separate lineage record for each predecessor, each satisfying total accounting. The descendant set $\Delta_{r,s}(u)$ contains the passages $v\in P_s$ for which some path from $r$ to $s$ admits a chain of passage edges from $u$ to $v$. If it is nonempty while on some other path every chain ends before $s$, the result is marked \textsf{Contested} and identifies the revisions where chains ended. If it is empty, \textsf{Withdrawn} reports all such revisions. Descendant sets describe editorial history; only witnesses establish continuity of a position.
+
+\begin{requirement}[Visible migration]
+A client \mustnot\ present any result as continuing a reference unless its summary is \textsf{Continued}. It \must\ state the summary and attributes, and where the original revision remains accessible \must\ offer it.
+\end{requirement}
+
+\begin{example}
+A recording has passages $A$, $B$, $C$, and $D$, each longer than the margin. Its successor adds an introduction before $A$, keeps $A$, records $B$ again, divides $C$ into $C_1$ and $C_2$ by cutting a pause, and removes $D$. A mark in $A$ is \textsf{Recontextualized}, since the projection now includes the introduction and the new $B$. A mark in $B$ is \textsf{Altered}. A mark in the retained part of $C$ with a declared occurrence edge is \textsf{Recontextualized}, and without one \textsf{Rediscovered}. A mark in the removed pause is \textsf{Altered}. A mark in $D$ is \textsf{Withdrawn}, and becomes \textsf{Rediscovered} if its audio is reused in a montage without lineage.
+\end{example}
+
+\section{Describing Changes}
+
+An author may describe a revision as technical, presentational, linguistic, substantive, evidentiary, or a retraction. These labels help readers and are nothing more than assertions. Removing the word \emph{not} is a very small textual edit that reverses a proposition, and it can be labelled a correction of wording. A client \must\ make the underlying differences in text, assets, and composition available independently of any label. Automated analysis \may\ mark changes that appear consequential, including added or removed negations, quantities, and names, and \mustnot\ certify that meaning is unchanged on the strength of a similarity score. Third parties \may\ publish their own signed descriptions of a change, and a viewer chooses whose descriptions to display.
+
+An author is entitled to change an opinion and to keep an error out of the current edition, so that later viewers need not sit through it. The entitlement does not extend to representing the current wording as what was said before. Revision identifiers make the distinction practical, since a citation to $H_r$ continues to denote $r$.
+
+\section{Equivocation}
+
+A signed ancestry shows that a key endorsed each record. It cannot show that the author published only one history: two viewers may be given two different head records with the same sequence number, each internally valid. Detecting this requires comparison. Transparency logs, developed for web certificates, maintain an append-only Merkle tree for which a log can prove that an entry is included and that a later state extends an earlier one \cite{rfc9162,crosby2009}.
+
+\begin{requirement}[Logged heads]
+A head record \must\ be entered in public append-only logs, to the threshold stated below, before a conforming client treats it as official. Clients \must\ verify an inclusion proof, \must\ retain log checkpoints and verify that later checkpoints extend them, and \should\ exchange checkpoints with independent observers. Two valid head records for one work with equal sequence numbers and different revisions constitute proof of equivocation, which a client \must\ report.
+\end{requirement}
+
+This arrangement detects equivocation among parties who compare what they have seen. It does not detect it among parties who never communicate, and a log operator colluding with an author can delay discovery until a comparison occurs.
+
+\section{Head Transitions}
+
+A higher sequence number shows that a head record is newer and says nothing about the direction of the change. A client classifies each accepted head against the last one it accepted by the first rule that applies: \emph{retraction}, if the record designates no replacement and accompanies a withdrawal of the current revision, or designates a replacement while withdrawing it; \emph{renewal}, if the revision is unchanged; \emph{exact composition reinstatement}, if the composition digest differs from the current one and equals that of any ancestor or earlier head; \emph{advance}, if the new revision is a descendant of the current one; and \emph{switch} otherwise. Moving to an ancestor with a composition identical to the current one is classified as a switch and shown as moving backwards. Retractions, reinstatements, and switches \must\ be displayed. The reinstatement test detects identical compositions only. A restoration with renamed identifiers, or a partial reversion, appears as an advance, and passage differences remain the means of finding it.
+
+\section{Latest State and Freshness}
+
+An inclusion proof shows that a head was logged. A recent checkpoint that also contains a later head does nothing for a client shown only the earlier proof. What is required is evidence that no greater sequence number exists in the relevant log at that checkpoint.
+
+\begin{requirement}[Latest head evidence]
+A conforming log \must\ publish, with each checkpoint, the root of an authenticated map from work identifiers to the greatest head record entered for each, and \must\ answer queries with a proof of the mapped value against that root. Independent monitors \must\ be able to recompute the map from the log. Alternatively a client \may\ enumerate and check every entry through the checkpoint. A founding record, as amended by later signed records, names $n$ logs and a write threshold $w$; a head is official only when entered in at least $w$ of them. To report a head as current, a client \must\ obtain latest-head evidence from at least $n-w+1$ of the named logs.
+\end{requirement}
+
+\begin{proposition}[Latest head under quorum]
+Suppose every official head has been entered in at least $w$ of $n$ named logs before the queried checkpoints, every queried log's map is correct, and the client takes the greatest valid sequence number returned by at least $n-w+1$ of them. Then no official head so entered has a greater sequence number.
+\end{proposition}
+
+\begin{proof}
+A set of $w$ logs and a set of $n-w+1$ logs drawn from $n$ have sizes summing to $n+1$ and therefore share a member. The shared log contains any given official head and its correct map reports that head's sequence number or a greater one.
+\end{proof}
+
+Each head also states a validity period, renewed by a further record. Status is \emph{current as of} the oldest checkpoint used, if within the period and the evidence above is complete; otherwise \emph{expired} or \emph{unknown}. A first contact without such evidence reports unknown freshness. The guarantee depends on correct maps and says nothing of heads entered after the checkpoints. Named logs are a dependency that mirrors and successor records can relieve but not remove: when too few respond, playback of verified material continues and currency is unknown.
+
+\section{Withdrawal and Deletion}
+
+\begin{definition}[Withdrawal record]
+A \emph{withdrawal record} is a signed statement that identified revisions, passages, or assets are no longer offered, with a reason class that may be left unspecified.
+\end{definition}
+
+Revision integrity cannot mean that every recording is retained or displayed forever. Privacy, safety, consent, and law can require removal, sometimes of the descriptive record as well as the media. The ordinary case removes the media and keeps the signed fact of withdrawal. A plain digest of small or guessable material, such as a short transcript containing a name, can confirm a guess after the material is gone. Sensitive assets \should\ therefore be identified under a separate scheme, written with its own prefix, as $\operatorname{Hash}(\text{``salted''} \,\Vert\, \sigma \,\Vert\, a)$ for a random value $\sigma$ of at least 256 bits stored beside the asset. A recipient retrieves both $\sigma$ and $a$ and verifies the pair. Equal contents under different salts have different identifiers, so such assets are not deduplicated across works. Destroying the salt and asset protects against later confirmation only for those who never held them; anyone who retrieved both retains the ability to verify, and the protocol cannot revoke it. A host subject to a lawful order may have to delete records that this specification would prefer to keep. Its obligation is to report unavailability and never to supply a replacement under the old identifier.
+
+\chapter{Rendering, Storage, and Delivery}
+
+\section{Dependency-Aware Rendering}
+
+Let $G$ be the rendering dependency graph, whose edges run from inputs to products, and let $S$ be the set of inputs changed between two revisions. The products that require regeneration lie in
+\begin{equation}
+\mathcal{A}(S) = S \cup \operatorname{Desc}_G(S).
+\end{equation}
+If a localized edit affects duration $\Delta T$ of a work of duration $T$, the ratio $\Delta T/T$ describes the directly affected share of the timeline and nothing more. Normalizing loudness over a whole programme, grading colour globally, cross fades, motion-compensated compression, and captions burned into pictures can each extend $\mathcal{A}(S)$ far beyond the edit.
+
+\begin{requirement}[Cache soundness]
+A cached product \may\ be reused only if the digest of its full build description, comprising input identifiers, operation identifiers and versions, parameters, and rendering profile, equals that of the product required.
+\end{requirement}
+
+Rendering procedures that vary between machines, as threaded and hardware encoders may, produce different bytes from identical descriptions. The cache rule remains sound because it never asserts equality of outputs; it reuses one output recorded for one description. Where independent verification of a rendition is wanted, the profile \must\ name a deterministic toolchain, or the comparison \must\ be made on decoded media within a declared tolerance and reported as such. FFmpeg is a suitable initial engine \cite{ffmpeg}, with the exact version and configuration included in the build description.
+
+\section{Segmented Delivery}
+
+Adaptive streaming divides a rendition into short segments listed in a playlist or manifest, as in HTTP Live Streaming \cite{rfc8216} and Dynamic Adaptive Streaming over HTTP \cite{dash}. Segments unchanged between revisions can be shared. For video this requires compatible encoder settings, segment boundaries at random access points, consistent timing information, and, where these cannot be matched, declared discontinuities. Audio and video \must\ be offered as separate streams, both because a change to one then leaves the other intact and because a listener \must\ be able to obtain sound without transferring or displaying pictures.
+
+\begin{definition}[Segment commitment]
+For a rendition divided into segments $g_1,\dots,g_m$, the \emph{segment commitment} is the root of a Merkle tree \cite{merkle1987} over the digests of the segments in order, together with their count, durations, and the rendering profile.
+\end{definition}
+
+A player holding a trusted root can verify each segment as it arrives from any host, using a short proof of its position. Leaf and interior hashes \must\ be domain separated, as in certificate transparency \cite{rfc9162}, and each leaf \must\ bind its index, duration, track, and digest. The commitment also covers initialization segments, track identifiers, codec configuration, edit lists, discontinuity declarations, and every other piece of container metadata capable of changing what is played or when.
+
+\section{Verification Status of a Rendition}
+
+\begin{definition}[Rendition status]
+A rendition is \emph{authenticated} if an authorized signer committed to its bytes and metadata; \emph{composition bound} if that signer further states that it is a rendition of an identified composition under an identified profile; and \emph{render verified} if a named verifier has established the correspondence by reproducing it bit for bit with a deterministic toolchain, or by comparing decoded media under a declared procedure and tolerance.
+\end{definition}
+
+The first two are cryptographic facts about what was signed. Neither prevents an author from signing as a rendition a file containing a promotional segment absent from the composition. Only the third examines the relation, and a tolerant comparison is limited to what its procedure can detect. A client \must\ display the status and \mustnot\ call a rendition verified on the strength of a signature. Where sources are private or discarded, a rendition may remain playable while verification is impossible, and the record says so. A client \may\ offer a mode that renders locally from sources or accepts only render-verified editions.
+
+A transcode produced and attested only by a host is a third-party edition. A client \mustnot\ play it in place of an official rendition unless the viewer explicitly grants it, and \must\ then identify the edition as that party's. An author may make a transcode official by signing its commitment and composition binding, whether after rendering locally or after checking a deterministic render.
+
+\section{Storage}
+
+If $\mathcal{U}$ is the set of distinct stored chunks, $\ell(c)$ the size of chunk $c$, $q(c)$ its number of replicas, and $\pi$ a price per unit of storage and time, the recurring storage cost is approximately
+\begin{equation}
+\Pi_{\text{store}} = \pi \sum_{c\in\mathcal{U}} \ell(c)\,q(c),
+\end{equation}
+to which transmission and computation must be added. Sharing unchanged material reduces $|\mathcal{U}|$, while retaining raw multi-camera sources can enlarge it by an order of magnitude or more over a single rendition. Authors \may\ declare retention classes that distinguish material required to reconstruct published revisions from working sources that may be discarded. A revision whose sources have been discarded but whose rendition survives is \emph{playable but not reconstructible}, and records \must\ say which condition holds.
+
+\section{Listening and Offline Use}
+
+Sound is an independently useful publication. A client \must\ be able to play audio with the screen off or without any visual component, store permitted works for offline use, and keep references and playback history locally. Playback \should\ offer fine control of tempo with pitch controlled separately, configurable pauses between sentences where alignment exists, repetition of marked intervals, and export of annotations in an open form such as the Web Annotation Data Model \cite{annotation}. Where a publication's license permits downloading, the download \must\ be an ordinary file readable by common software, accompanied by its records. A person's listening ledger belongs to that person and may combine activity from many sources; no host receives it by virtue of having supplied some of the material.
+
+\chapter{Resistance to Implanted Advertising}\label{ch:ads}
+
+\section{The Problem}
+
+Brin and Page observed in the appendix to their 1998 description of the Google prototype that financing a search engine by advertising creates incentives at odds with serving its users, and they argued for a transparent engine outside the commercial sphere \cite{brinpage1998}. The company that grew from the prototype later placed the injunction against being evil in its code of conduct, and in 2018 removed it from the preface of that code while leaving a mention at its close \cite{wiki-dbe}. The episode need not be read as a verdict on any individual to yield a design lesson. A declaration of intent binds only as long as those who control its interpretation choose to be bound. A structural constraint should make the unwanted act impossible, detectable, or costly for the party that would otherwise perform it, and should leave everyone else able to leave.
+
+Advertising reaches viewers of video through several distinct routes. It may be requested by the player and shown between portions of the work. It may be joined to the media stream on the server, a method that YouTube was reported in 2024 to be testing and that displaced the timestamps relied upon by a community tool for skipping sponsored segments \cite{9to5google2024}. It may occupy the page around the picture, determine which works are recommended, or be spoken by the author as part of the recording. Each route calls for a different defence, and at least one admits no technical defence at all.
+
+\section{Definitions}
+
+\begin{definition}[Consideration and paid material]
+\emph{Consideration} is money, goods, services, preferential treatment, or any other benefit. Material is \emph{paid material} if its inclusion, wording, placement, or prominence was conditioned on consideration from a party other than the viewer who receives it.
+\end{definition}
+
+\begin{definition}[Implanted material]
+Material presented during a session is \emph{implanted} if it is neither committed to by the signed records of a publication the viewer selected, nor selected by the viewer, nor part of the client's own controls.
+\end{definition}
+
+The definitions separate two properties that popular usage joins. Implanted material need not be paid: a host's notice spliced into a recording is implanted. Paid material need not be implanted: an author's sponsored sentence is inside the signed composition. Implantation concerns who put the material there and can be tested against records. Payment concerns why it is there and generally cannot.
+
+\section{Four Distinct Properties}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}lLL@{}}
+\toprule
+Property & Question & Established by \\
+\midrule
+Authenticity & Who committed to this material? & Signature under an authorized key \\
+Integrity & Has the committed material changed? & Digest or segment commitment \\
+Fidelity & Does the rendition realize its composition? & Reproduction or declared comparison \\
+Authorization & Did the viewer permit this use? & Membership in the session's authorized events \\
+\bottomrule
+\end{tabularx}
+\caption{Properties none of which implies all the others.}
+\end{table}
+
+An authentic and unaltered segment from an author's commercial announcement is still an insertion if a host plays it in the middle of that author's documentary. So is an authentic segment of the documentary played twice, out of order, or on the wrong track. Verification must attach to the use of material.
+
+\section{The Presentation Boundary}
+
+\begin{definition}[Presentation event]
+A \emph{presentation event} is a tuple $\epsilon=(g, a, J, \chi, \tau, \eta, \lambda)$, where $g$ identifies the granting selection, $a$ an asset, $J$ a source interval, $\chi$ a presentation role and track, $\tau$ a placement on the plan's timeline, $\eta$ a list of transformations, and $\lambda$ a spatial or acoustic layout.
+\end{definition}
+
+\begin{definition}[Grant and presentation plan]
+A \emph{grant} is a viewer's selection of one identified resource, at a fixed revision or under stated update classes, conferring stated capabilities. The \emph{presentation plan} $\mathcal{P}$ of a session is computed by the client from its grants, the signed records they name, its active restrictions, and the viewer's local settings. Chapter~\ref{ch:sem} defines which sequences of events the plan permits.
+\end{definition}
+
+\begin{invariant}[Closed presentation]\label{inv:closed}
+The trace of presentation events emitted by a conforming client in a session shall be a prefix of a trace permitted by the session's authenticated records and the viewer's grants, exclusions, and actions, as defined in Chapter~\ref{ch:sem}. The only other occupation of the presentation surface or audio output shall be controls the viewer invokes, accessibility functions the viewer enables, notices necessary to report errors, verification status, or changes in what is being presented, and dismissible information about the current session. No client shall use this exception for paid material, recommendations the viewer did not request, or promotion of its own or any other party's services.
+\end{invariant}
+
+\begin{requirement}[Verified delivery and schedule]\label{req:verify}
+Before performing an event, the client \must\ verify the asset or segment against a commitment in a signed record named by the grant, and \must\ verify that its position, order, count, duration, track, profile, and container metadata agree with that record. The client \must\ construct its schedule from authenticated records. A host playlist \may\ indicate where bytes can be retrieved and \mustnot\ determine what is presented, how often, or when. Verification failure \must\ halt the affected event and be reported. The client \mustnot\ accept executable code, replacement manifests, or substitute segments from a host.
+\end{requirement}
+
+\subsection*{Delegated Authority}
+
+\emph{Publication authority} defines an official work. \emph{Dependency authority} supplies a resource that a selected composition names. \emph{Companion authority} supplies an independently identified supplement. \emph{Presentation authority}, which determines what the viewer experiences, belongs to the viewer and is delegated only through grants.
+
+\begin{requirement}[Confined grants]
+A grant \must\ name resource, capabilities, revision rule, and update classes. A \emph{capability} is a triple of presentation role, operation, and output region or channel. Nothing referenced by a granted resource, including a recommended companion, index entry, or later synchronization manifest, receives a grant by reference unless it is a constitutive dependency as defined below. A subtitle companion may emit text in its region and no audio; amplification is a capability distinct from attenuation; a correspondence may align granted resources and introduce none.
+\end{requirement}
+
+\begin{definition}[Constitutive dependency]
+A dependency edge $(x,y)$ is \emph{constitutive} if the signed record of $x$ names $y$ by digest, marks the edge as required to realize an operation of $x$, and $y$ cannot be selected for presentation except through $x$ under this grant.
+\end{definition}
+
+\begin{requirement}[Attenuation]
+A constitutive dependency receives capabilities satisfying $\operatorname{Cap}(y\mid x)\subseteq\operatorname{Cap}(x)$, restricted to those the parent's operation needs. Any other dependency requires its own grant. By transitivity of inclusion, no chain of dependencies exceeds the capabilities of its granted root.
+\end{requirement}
+
+A font named by an animation is constitutive and may shape the animation's text. A commentary track is independent. Sound inside an animation is presented only if the animation itself was granted an audio capability.
+
+\subsection*{Interpretation}
+
+A closed record schema leaves open what a decoder may do with an asset. A vector image, font, subtitle file, animation, or container may carry scripts or external references that no manifest mentions.
+
+\begin{requirement}[Closed interpretation]
+Each supported format and transformation \must\ have a registered profile stating which of its features are interpreted. Decoders and renderers \must\ run without ambient network access, filesystem authority, or access to keys, history, or playback state beyond the inputs and outputs passed to them. Every external dependency \must\ be a declared, content-addressed asset that is either separately granted or constitutive. Unsupported active features and external references \must\ be refused.
+\end{requirement}
+
+The theorem that an untrusted intermediary cannot enlarge what is presented depends on how a session changes over time and is stated in Chapter~\ref{ch:sem}.
+
+\subsection*{Unavailability and Fallback}
+
+\begin{requirement}[No coerced substitution]
+A viewer's policy states the set of verification evidence accepted, since bit-for-bit reproduction, tolerant comparison under a particular procedure, and a signer's composition binding are different kinds of evidence and not points on one scale. A client \may\ substitute one rendition for another without asking only if both are bound by the same signer to the same composition, carry identical paid declarations, differ solely in declared delivery parameters, and the substitute's evidence is in the accepted set. The actual status \must\ remain visible, including any change. A substitute outside the accepted set, or one that introduces material or changes events, language, track selection, or sponsorship, requires explicit authorization. Unavailability never widens a grant.
+\end{requirement}
+
+A publisher may still make an undesirable variant the only one that can be retrieved. The viewer is then offered a visible choice between that variant and none, and a composition binding that has not been render verified remains the signer's assertion.
+
+\section{Viewer-Specific Editions}
+
+An author, or a platform that has obtained an author's keys, could sign a different composition for each viewer and thereby satisfy every verification. The logged head requirement confines official status to records visible in a public log, which makes the multiplication of heads observable.
+
+\begin{requirement}[Uniform publication]
+A head record \mustnot\ vary with the identity, location history, or behaviour of the requester. A host or index \mustnot\ require an identifying credential as a parameter of manifest retrieval for public works. Variants offered for language, accessibility, or bandwidth \must\ all be enumerated in the one signed revision, and the client \must\ choose among them locally.
+\end{requirement}
+
+Uniform publication prevents covert tailoring from being conforming and makes it detectable when viewers compare logs. It does not stop an author who is willing to break the rule from doing so until comparison reveals it. For works restricted to subscribers, access control \may\ determine whether a person receives the revision but \mustnot\ determine what the revision contains.
+
+\section{Capabilities the Formats Lack}
+
+A rule against abuse is weaker than the absence of any means to commit it. Many obligations that advertising systems impose on viewers are expressed through player instructions, and the document formats here simply provide none.
+
+\begin{invariant}[No compulsion]\label{inv:compel}
+No record format shall express a prohibition on seeking, skipping, pausing, muting, changing rate, or closing; a requirement that particular material be watched before other material; an automatic action that opens an address or application; or a condition on playback that depends on observing the viewer.
+\end{invariant}
+
+\begin{invariant}[No reporting]\label{inv:report}
+No record format shall express a callback, measurement address, tracking identifier, or event to be transmitted. A conforming client shall transmit nothing about viewing behaviour unless the viewer performs a specific act of disclosure.
+\end{invariant}
+
+\begin{requirement}[Closed schemas]
+A client \must\ reject any record containing an undefined field. Extensions \must\ be registered with a published definition, and no registered extension may grant a capability excluded by an invariant. An unregistered or unsupported extension \mustnot\ be partly interpreted.
+\end{requirement}
+
+Closed schemas answer a familiar route of capture, in which a dominant implementation tolerates extra fields, gives them meanings, and then presents other software as defective for ignoring them. Hyperlinks to references remain permitted, are inert until the viewer activates them, and \must\ show their destination first. A client \mustnot\ rewrite them to pass through an intermediary.
+
+\begin{requirement}[Declared disclosure]
+Each network operation a client performs \must\ have a documented purpose and a statement of the data it necessarily discloses. Request selection, order, repetition, and timing \should\ follow published policies that do not depend on the viewer beyond what retrieval requires, and optional values \mustnot\ vary with behaviour.
+\end{requirement}
+
+Removing tracking fields does not remove covert channels. A dishonest client can encode information in the order or timing of legitimate requests or in repeated log queries, and a monitor that checks destinations will not notice. No general demonstration of noninterference is claimed. These measures do not make observation impossible. Any host that serves a request learns a network address, a time, and which bytes were sought, and a sequence of segment requests approximates a viewing record. Downloading whole works in advance, obtaining them from several hosts or peers, caching through a trusted relay, and prohibitions on retention in host conformance terms reduce the exposure without removing it.
+
+\section{Paid Material Placed by Authors}
+
+The next route runs through the author. A sponsored passage is signed like any other, and no property of its bytes records the arrangement.
+
+\begin{proposition}[Non-identifiability of consideration from published records]\label{prop:paid}
+No procedure whose inputs are only the published records and media can correctly determine for every publication whether it contains paid material.
+\end{proposition}
+
+\begin{proof}
+Consider two situations in which an author records the same sentence praising a product, producing identical media and identical records. In the first the author was paid to include it and in the second was not. The procedure receives identical inputs and must return identical answers, whereas the correct answers differ. It is therefore wrong in at least one situation.
+\end{proof}
+
+Detection tools, including classifiers, may produce useful suspicions, and they cannot overturn the proposition, since the relevant fact lies in an agreement outside the data. The architecture consequently relies on declaration, independent report, and viewer choice.
+
+\begin{requirement}[Declared consideration]
+Every passage, occurrence, asset, overlay, track, text layer, transformation, or metadata item containing paid material \must\ carry a declaration naming the providing party and the form of consideration, attached at the narrowest compositional object to which it applies, and every revision \must\ carry a work-level statement that it contains declared paid passages, declares none, or makes no declaration. Self-promotion by which the author solicits purchases or payments \must\ be marked with its own distinct attribute.
+\end{requirement}
+
+\begin{invariant}[Viewer refusal]\label{inv:refuse}
+Every conforming client shall allow the viewer to omit declared paid and self-promotional objects automatically at the narrowest declared boundary, to exclude works that contain them or make no declaration, and to apply independent annotations in the same way. No record, host, or index shall penalize the viewer for doing so.
+\end{invariant}
+
+A sponsored overlay, subtitle line, or music track can thus be removed while the tutorial beneath it continues. Material already composited into one picture or mix cannot be separated, and its declaration applies to the whole inseparable object. Where omission would break the sense of the surrounding material, the interruption is a fact about the work, and the viewer may prefer another edition. Independent annotators \may\ publish signed segment reports against revision identifiers, giving others a basis for skipping undeclared promotion. Crowdsourced skipping of sponsored segments already demonstrates the practice \cite{sponsorblock}. Because the reports are anchored to source positions rather than programme time, the resolution procedure of Chapter~\ref{ch:revision} carries them across later edits and reports where it cannot. Reports are claims by their signers; a client \must\ let the viewer select whose reports to apply and \must\ allow disputes to be recorded beside them.
+
+An author found to have declared falsely cannot be compelled by the protocol to do anything. The false statement is, however, signed, dated, and attached to an identifiable revision, which makes it available as evidence to whatever legal or social process applies.
+
+A stricter policy is available, in which the conforming network refuses all paid passages. It is simple to state and, by Proposition~\ref{prop:paid}, cannot be enforced against concealment; its likely effect would be to move declared sponsorship into undeclared speech. This draft therefore selects declaration with an unconditional right of refusal, and records the stricter policy among the open decisions. Either policy leaves Invariant~\ref{inv:closed} untouched: nobody but the author can place anything in the author's work.
+
+\section{Discovery}
+
+Paid position in search or recommendation influences what is seen without changing any work. An index is not trusted merely because it describes itself as neutral.
+
+\begin{definition}[Reproducible ranking]
+A query response is \emph{reproducible} if it identifies a published ranking program, a snapshot of its public inputs by digest, and the viewer-supplied parameters, such that running the program on those inputs and parameters yields the response.
+\end{definition}
+
+\begin{invariant}[Unsold position]\label{inv:rank}
+No conforming index or client shall let consideration affect inclusion, exclusion, rank, or rendered prominence, including size, preview, animation, repetition, and placement outside the result list, or mix paid entries with results. A conforming index shall make its responses reproducible.
+\end{invariant}
+
+\begin{proposition}[Detectable departure]
+If a signed query response claims reproducibility and its named inputs are available, any difference between the response and the output of the named program on those inputs is demonstrable to a third party.
+\end{proposition}
+
+\begin{proof}
+The response is signed and names the program, input snapshot, and parameters. A third party verifies the digests, executes the deterministic program, and compares. A differing result, presented with the signed response and the inputs, can be checked by anyone repeating the computation.
+\end{proof}
+
+Reproducibility reveals departure from the declared method. It does not reveal payment that influenced the choice of method, the contents of the input snapshot, or an omission made before the snapshot was formed. Comparison between independent indices, public records of exclusions, and the viewer's freedom to replace an index entirely are therefore indispensable. A reproducible ordering can be displayed with unequal prominence, so a client \must\ publish its layout rules and compute emphasis only from those rules, the response, and the viewer's settings. As with ranking, publication of a rule does not reveal payment behind its design. Subscriptions in chronological order, direct retrieval by identifier, and local filtering \must\ work with no index at all. Ranking that depends on a person's history \should\ be computed on that person's device.
+
+\section{Clients}
+
+Every guarantee above is enforced at the client, so control over the client is the decisive point of capture. The protocol \must\ be fully specified in public, the verification and resolution procedures \must\ have a shared test suite, and at least two independently written clients \should\ exist before any version is declared stable. A web page operated by a host that plays media through code the host can change at each visit is not a conforming client for the purposes of these invariants, however faithful it is on a particular day. A browser client can conform when its code is distributed as a versioned release whose digest the viewer's software can check and pin. Operating systems, display devices, and hardware vendors can place material over any application. The protocol cannot prevent this, and conformance claims \mustnot\ imply that it can.
+
+\section{Summary of Defences}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}LLL@{}}
+\toprule
+Route & Mechanism & Residual exposure \\
+\midrule
+Stream insertion by host or network & Verified schedule and trace admissibility & Refusal of service; nonconforming clients \\
+Tailored signed editions & Uniform publication and public logs & Delay before viewers compare records \\
+Forced or unskippable playback & Formats lack the instruction & Modified clients \\
+Behavioural measurement & Formats lack callbacks; local state & Host request records \\
+Sponsored speech & Declaration, reports, viewer refusal & Concealed arrangements \\
+Sold rank & Unsold position and reproducibility & Manipulated inputs or method \\
+Hardware or system overlays & Outside the protocol & Entire \\
+\bottomrule
+\end{tabularx}
+\caption{Routes by which advertising reaches a viewer and the limit of each defence.}
+\end{table}
+
+\section{Payment Without Attention}
+
+A system that excludes implanted advertising must say how its costs are met, or the omission will be filled later by whoever offers to pay. Authors may host their own works; viewers may pay authors or hosts directly; libraries, schools, cooperatives, and public bodies may store collections they value; and participants may contribute bandwidth and storage as peers, as PeerTube instances can with peer-assisted delivery \cite{peertube}. A record \may\ name addresses for voluntary or required payment. Payment \mustnot\ purchase rank, \mustnot\ be solicited by an interruption that the viewer cannot dismiss, and \mustnot\ require disclosure of viewing history. None of these arrangements guarantees an income to creators or the survival of unpopular material, and the specification does not claim otherwise. Chapter~\ref{ch:econ} treats the costs and charging rules in detail.
+
+\chapter{Presentation Semantics}\label{ch:sem}
+
+\section{Session State}
+
+Membership of each event in an authorized set cannot exclude playing an authorized event three times, or in the wrong order. Authorization is a property of sequences produced by permitted transitions.
+
+\begin{definition}[Session state]
+A \emph{session state} is $\Sigma=(R,G,D,Q,U,n)$: accepted records $R$, active grants $G$, active restrictions $D$, queued events $Q$, the history $U$ of authorized actions, and an \emph{authorization epoch} $n$.
+\end{definition}
+
+\section{Grants, Restrictions, and Precedence}
+
+A \emph{grant} confers capabilities over identified material. A \emph{restriction} removes or weakens them, and includes standing exclusions of paid material, gain envelopes that attenuate, and applied segment reports. With $\mathcal{A}(g)$ the events a grant permits and $\mathcal{D}(d)$ the events a restriction forbids, the effective authorization is
+\begin{equation}
+\mathcal{A}_{\text{eff}} = \Bigl(\bigcup_{g\in G}\mathcal{A}(g)\Bigr)\setminus\Bigl(\bigcup_{d\in D}\mathcal{D}(d)\Bigr).
+\end{equation}
+Restrictions prevail. Selecting a resource, even one whose declared contents include excluded material, does not lift an exclusion. The client reports the conflict, and the viewer may override that particular restriction for a stated scope, which is an action recorded in $U$. Classifying attenuating resources as restrictions matters: were a gain envelope a grant, withdrawing it would silently permit the louder original under the lecture's own grant. As a restriction, its removal is visibly an act that widens authorization.
+
+\section{Order of Operations}
+
+\begin{requirement}[Canonical pipeline]
+Operations \must\ apply in this order: selection of the revision and variant; exclusion of restricted objects; source-coordinate operations, including gain envelopes and filters anchored to asset positions; composition transformations in their listed order; rate and temporal placement; correspondence placement of companions; mixing and layout; declared mastering; session rate and viewer device adjustments. Within a stage, operations that do not commute \must\ be ordered by an explicit dependency in a signed record or a viewer setting, and are otherwise rejected. A restriction anchored to another edition's timeline \must\ be carried to source positions through an identified correspondence before use, and fails visibly if it cannot be.
+\end{requirement}
+
+An envelope that quietens an explosion thus follows the explosion's samples wherever synchronization places them. A grant to perform an operation does not by itself permit combining it with another whose joint effect needs a further capability.
+
+\section{Updates}
+
+A subscription must admit a corrected word without admitting anything whatever.
+
+\begin{definition}[Update predicate]
+Let $\operatorname{Diff}(r,s)$ be the canonical difference between two revisions, listing every added, removed, and changed occurrence, asset, role, capability, dependency, companion, interpreter feature, language, and declaration. $\operatorname{PermitUpdate}(g,r,s)$ holds if $s$ is an advance from $r$ under the grant's authority and every entry of the difference falls in an update class that $g$ names.
+\end{definition}
+
+Every difference belongs to exactly one class, and a difference that no class describes fails the predicate.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}lLl@{}}
+\toprule
+Class & Differences & Default \\
+\midrule
+Media & Replacement, removal, reordering, and insertion within granted roles & Permitted \\
+Treatment & Rate, gain, transformations, layout, and mastering chain within granted capabilities & Permitted \\
+Text & Text layers in an already granted language & Permitted \\
+Constitutive & Constitutive dependencies under attenuation & Permitted \\
+Capability & A new role, or a pairing of role with track or output region not previously used & Asks \\
+Companion & A new companion or external resource & Asks \\
+Interpreter & A new interpreter feature or language & Asks \\
+Declaration & Any declaration added, altered, or removed, including every paid declaration & Asks \\
+\bottomrule
+\end{tabularx}
+\caption{Update classes. Reinstatements and switches always require the viewer.}
+\end{table}
+
+Treatment is permitted because a replacement asset could already produce any effect that a change of treatment produces, and refusing it would stop ordinary remastering while protecting nothing. The viewer's restrictions apply to the result in either case. Removal of a paid declaration asks even when the declared material is removed with it, since the two cannot be told apart from material that stays under a new identifier. Failure of the predicate leaves the accepted revision in place and asks. A viewer \may\ choose to approve every change. The default is a real delegation: a permitted replacement recording can contain anything the author says, including undeclared promotion. Confinement limits what kind of thing an update may do and does not judge its content.
+
+\section{Transitions}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}lLL@{}}
+\toprule
+Transition & May change & Condition \\
+\midrule
+Delivery & $R$ & Verified under a named authority; head ordering respected \\
+Viewer action & $G$, $D$, $U$, $Q$, $n$ & Performed by the viewer \\
+Update & Revision realized by a grant, $Q$, $n$ & $\operatorname{PermitUpdate}$ \\
+Remote command & $U$, $Q$, transport state & Controller permitted and locally authorized \\
+Scheduling & $Q$ & Next events of the plan, tagged with $n$ \\
+Emission & Trace & Head of $Q$, epoch current, in $\mathcal{A}_{\text{eff}}$ \\
+\bottomrule
+\end{tabularx}
+\caption{Admissible transitions. No other transition exists.}
+\end{table}
+
+The authenticated compositions, effective authorization, and action history determine a \emph{scheduler}, which at each state names the events that may be emitted next. The set of sequences it can produce is the permitted language $\mathcal{L}$. Implementations may divide output into blocks differently, so traces are compared after merging adjacent blocks that are contiguous in both source and presentation coordinates. Interruption and refusal of service shorten a trace and remain within the prefix closure $\operatorname{Pref}(\mathcal{L})$. A viewer pressing repeat extends the language; a host sending a segment twice does not.
+
+\section{Revocation}
+
+Retrieval, decoding, and presentation are distinct permissions, and having retrieved or decoded material confers no right to present it later.
+
+\begin{requirement}[Bounded revocation]
+Any action that narrows effective authorization \must\ increment the epoch and remove affected queued events before they cross the \emph{output boundary}, the last point at which the client can withhold them. A client \must\ declare the maximum duration $\lambda$ of material that may lie beyond that boundary on each output path, including estimated device buffers, and \must\ report paths for which no bound is known. For another device in the session, the bound runs from receipt of the new epoch; session permissions on remote devices \must\ be leases that lapse without renewal.
+\end{requirement}
+
+\section{Preservation Results}
+
+\begin{proposition}[Authority non-expansion]
+A transition whose inputs are not signed by an authority named in a grant and not performed by the viewer cannot enlarge any grant's capabilities, remove a restriction, or change the revision a grant realizes.
+\end{proposition}
+
+\begin{proof}
+By the transition table, $G$ and $D$ change only through viewer actions. A realized revision changes only through an update, which requires $\operatorname{PermitUpdate}$ and therefore a revision under the granted authority. A remote command is intersected with local authorization. Delivery changes $R$ only with verified records, which by themselves confer no capability.
+\end{proof}
+
+\begin{proposition}[Revocation preservation]
+Removing a grant, with restrictions unchanged, does not enlarge $\mathcal{A}_{\text{eff}}$.
+\end{proposition}
+
+\begin{proof}
+The union over a subset of grants is contained in the union over all of them, and removing a fixed set from both preserves the inclusion.
+\end{proof}
+
+\begin{proposition}[Trace admissibility]\label{prop:inject}
+Assume collision and second-preimage resistant digests, unforgeable signatures, uncompromised keys named by grants, and a client that implements the transitions, verification, and interpreter isolation above. Then, apart from material already beyond the output boundary within the declared bound when authorization narrows, the emitted trace belongs to $\operatorname{Pref}(\mathcal{L})$ for the session's history. An untrusted host or network intermediary cannot cause an event outside it except with negligible probability.
+\end{proposition}
+
+\begin{proof}
+Proceed by induction on transitions. The empty trace is a prefix of every permitted trace. Only emission extends the trace, and it emits the scheduled head of $Q$ under the current epoch and within $\mathcal{A}_{\text{eff}}$, which is by definition a permitted continuation. Other transitions preserve earlier output as permitted under the history in force when it was emitted. An intermediary supplies inputs only to delivery. To alter the schedule it must have an uncommitted record or object accepted, which requires forging a signature or finding a second input matching a committed digest or tree root.
+\end{proof}
+
+These results follow largely from the transitions a conforming client is permitted to take. Their use lies in stating exactly which actions can widen authority, so that an implementation or a test can look for any other. They do not address fidelity, truthfulness, concealed sponsorship, or a viewer's understanding, and a host can still refuse service.
+
+\chapter{Contribution and Derivative Editions}
+
+\section{Proposals}
+
+A viewer who notices that thirty seconds of a lecture are nearly inaudible should be able to submit the repair and not only a complaint. The mechanism resembles the pull request of collaborative software development, generalized to media.
+
+\begin{definition}[Proposal]
+A \emph{proposal} is a signed record $q=(I, H_b, \Omega, A, L, \Lambda, m)$ naming a work and base revision, a list $\Omega$ of edit operations, the new assets $A$, a lineage record $L$ relative to the base, a rights declaration $\Lambda$, and a description $m$.
+\end{definition}
+
+A proposal transmits only what is new. It may repair a transcript, restore damaged audio, supply a translation, replace an illustration, suggest a different camera selection, correct a mathematical explanation, or reconstruct the whole edit. The author may preview the resulting composition, compare it passage by passage with the base, listen to both versions at matched loudness, and accept, decline, or request changes. Acceptance creates a revision signed by the author that names the proposal, so that credit remains attached to the work actually done. Nothing in a contributor's submission grants authority over the official history.
+
+\section{Structural Operations}
+
+Line-oriented differencing of a serialized composition produces conflicts and agreements that have no relation to the media. Operations are therefore defined on identified objects and use relative placement in preference to absolute time.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}lL@{}}
+\toprule
+Operation & Effect \\
+\midrule
+\texttt{insert} & Place new occurrences after a named anchor on a track \\
+\texttt{remove} & Remove named occurrences or declared subintervals \\
+\texttt{substitute} & Replace the asset or interval of an occurrence \\
+\texttt{reorder} & Move a named passage to a new anchor \\
+\texttt{retime} & Change rate or relative placement of named occurrences \\
+\texttt{transform} & Alter the transformation list of named occurrences \\
+\texttt{annotate} & Add or alter text, references, or attributes \\
+\texttt{align} & Add or alter a temporal correspondence \\
+\bottomrule
+\end{tabularx}
+\caption{Initial edit operations.}
+\end{table}
+
+\section{Merging}
+
+\begin{definition}[Footprint and dependency]
+The \emph{read set} of an operation is the set of identified objects whose state it presupposes, including anchors; its \emph{write set} is the set of objects it creates, removes, or changes, including the ordering position it occupies. A composition may declare \emph{support edges} from one object to another on whose content it depends, as from a diagram to the spoken explanation it illustrates.
+\end{definition}
+
+\begin{definition}[Structural independence]
+Operations $\alpha$ and $\beta$ defined on one base are \emph{structurally independent} if neither write set meets the other's read or write set, and no support edge joins an object written by one to an object written by the other.
+\end{definition}
+
+\begin{proposition}[Commutation]
+Suppose each operation is deterministic, its effect depends only on its read set, and it modifies only its write set. If $\alpha$ and $\beta$ are structurally independent, then applying them to the base in either order yields the same composition.
+\end{proposition}
+
+\begin{proof}
+Applying $\alpha$ changes only objects in its write set, none of which $\beta$ reads. The inputs of $\beta$ are therefore the same before and after $\alpha$, so $\beta$ has the same effect in either position, and symmetrically for $\alpha$. Since the write sets are disjoint, neither effect overwrites the other. Both orders produce the base modified by the two effects.
+\end{proof}
+
+Two insertions after one anchor both write the position following it and are therefore reported as a conflict, since no order between them is implied. A removal of introductory material and annotations attached by identifier to later passages are independent even though every later programme time moves. A replacement of an explanation conflicts with a new diagram supporting the original explanation, through the support edge, although the two touch different files. Independence guarantees a well-defined composition and nothing about its sense. Support edges record only the dependencies that someone declared, and a merge \must\ be presented for human review before it is signed. After merging, the client \must\ recheck total lineage accounting, asset availability, correspondences, license compatibility, and the absence of overlap on tracks that forbid it.
+
+\section{Relations Between Editions}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}lLl@{}}
+\toprule
+Relation & Meaning & Endorsement \\
+\midrule
+Official revision & Authorized continuation of the work & By definition \\
+Remaster & Technical or presentational reworking & Only if signed \\
+Alternative cut & Different selection or arrangement & Only if signed \\
+Translation & Realization in another language & Only if signed \\
+Accessibility edition & Adaptation to perceptual or cognitive needs & Only if signed \\
+Commentary & Synchronized interpretation & Only if signed \\
+Supplement & Separate material intended to accompany & Only if signed \\
+Fork & Independently maintained derivative work & Only if signed \\
+\bottomrule
+\end{tabularx}
+\caption{Machine-readable relations between editions.}
+\end{table}
+
+A derivative edition is a work of its own, with its own identity and keys, whose founding record names the source revision. An author may countersign it to express endorsement, and the absence of a countersignature \must\ be visible. Credits attach to contributions: a restorer is credited with a restoration and is not thereby made responsible for the original argument, while the original speaker is not presented as approving a cut that rearranges the speech. A viewer \may\ subscribe to a work and choose a preferred translation or quiet mix separately. When the source advances, a derivative records which source revision it follows, and the client shows any lag.
+
+\section{Rights, Consent, and Misuse}
+
+The technical ability to make a derivative confers no legal permission. Each asset and edition carries a license declaration, for which the Creative Commons instruments offer established terms \cite{cc40}. A gain envelope or timing correspondence contains no copied media, which may matter legally in ways that vary by jurisdiction and that this specification does not decide. Recordings of people raise questions of consent that licenses do not answer. A person recorded on one of ten cameras may have agreed to the official cut and not to the release of every raw view; source release therefore requires its own declaration, and privacy removal \must\ be able to reach individual regions, intervals, and assets. Edits can also place words in a speaker's mouth. Because each derivative identifies its source revision and operations, a viewer can compare them, and a client \should\ make that comparison readily available for any edition that alters the order or content of speech.
+
+\chapter{Synchronization}\label{ch:sync}
+
+\section{The Aim}
+
+A viewer should be able to press play once and have a film on one screen, a transcript on another, a quieter soundtrack through headphones, and a commentary from an unrelated server all follow together. Existing tools can play several online videos side by side, and some retain a manually chosen offset between two of them \cite{viewsyncext}. A constant offset fails as soon as one version omits, adds, or retimes material. The relationship between two recordings must be a document of its own.
+
+\section{Correspondences}
+
+\begin{definition}[Segment pairing]
+A \emph{segment pairing} between timelines $T_A$ and $T_B$ is a triple $([a_0,a_1), [b_0,b_1), \kappa)$ with kind $\kappa$, representing the affine map
+\begin{equation}
+\psi(t) = b_0 + (t-a_0)\,\frac{b_1-b_0}{a_1-a_0}, \qquad t\in[a_0,a_1).
+\end{equation}
+\end{definition}
+
+\begin{definition}[Temporal correspondence]
+A \emph{temporal correspondence} between two identified editions is a finite set of segment pairings together with explicit lists of intervals on each side that have no counterpart.
+\end{definition}
+
+\begin{requirement}[Coverage]
+On each side, the paired intervals and unmatched intervals of a correspondence \must\ together cover the declared timeline. Overlapping pairings denote ambiguity and \must\ be marked as such.
+\end{requirement}
+
+A correspondence is a relation between timelines. A single function from one reference timeline to each resource cannot express material that exists only in the resource, such as three minutes of added commentary, whereas an unmatched interval on one side expresses it directly. A clock-rate difference appears as a slope other than one. Repeated material appears as marked overlap. Removed material appears as an unmatched interval and never as an association with whatever happens to follow.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Reference edition & Alternative audio & Kind \\
+\midrule
+00:00 to 02:00 & none & unmatched in reference \\
+02:00 to 15:00 & 00:00 to 13:00 & same material \\
+15:00 to 15:30 & 13:00 to 13:30 & altered level \\
+15:30 to 42:00 & 13:30 to 40:00 & same material \\
+none & 40:00 to 43:00 & unmatched in alternative \\
+\bottomrule
+\end{tabular}
+\caption{A correspondence with material absent from either side.}
+\end{table}
+
+Correspondences compose: if $\psi_{AB}$ and $\psi_{BC}$ are partial maps, their composite is defined where the image of the first meets the domain of the second. Error accumulates along such chains, so a correspondence \must\ state a tolerance. If the first map is uncertain by at most $\varepsilon_1$ in the intermediate timeline, and the second is $L$-Lipschitz on the whole uncertainty region and itself uncertain by at most $\varepsilon_2$, then
+\begin{equation}
+\varepsilon_{\text{composite}} \le L\,\varepsilon_1 + \varepsilon_2,
+\end{equation}
+by the triangle inequality. A composite \must\ report at least this bound. Where the region crosses a discontinuity, an unmatched interval, or an ambiguous pairing, the bound does not apply and the composite \must\ report the branches or the gap separately. A correspondence can be created by hand, from shared captions, or by audio fingerprint alignment, and its method \must\ be declared.
+
+\section{Companion Behaviour}
+
+During an unmatched interval of the leading resource, a companion has nothing to present. During an unmatched interval of a companion, the session must either skip it, suspend the leader while it plays, or mix it over the leader. The correspondence \must\ state a default policy and the viewer \may\ override it. A paused leader, a mixed commentary, and a skipped scene are visibly different choices, and a client \mustnot\ make one silently.
+
+\section{Sessions}
+
+\begin{definition}[Session]
+A \emph{session} is $S=(\mathcal{P}, t_0, p_0, v, \zeta, M)$, where $\mathcal{P}$ is the presentation plan, $p_0$ the position on the leading timeline at session clock time $t_0$, $v$ the rate, $\zeta$ the transport state, and $M$ the participating devices with their roles and permissions.
+\end{definition}
+
+While playing, the intended position is
+\begin{equation}
+p(t) = p_0 + v\,(t - t_0).
+\end{equation}
+Every change of position, rate, or state issues a new tuple with a sequence number and an effective time slightly in the future, so that devices can apply it together. The idea that independent media components on several devices may follow a shared timing resource was developed in the Timing Object report of a World Wide Web Consortium community group \cite{timingobject}. That report is not a consortium standard and states that work on it has been discontinued; it serves here as a design precedent. Requirements for timed events associated with web media have also been studied \cite{timedevents}, and the multimedia integration language SMIL addressed declarative temporal composition much earlier \cite{smil}.
+
+\subsection*{Synchronization Is Subordinate to Authorization}
+
+A controller's command takes effect on participant $i$ only if
+\begin{equation}
+\operatorname{Permit}_i(c) = \operatorname{ControllerAuthorized}(c)\wedge\operatorname{LocallyAuthorized}_i(c).
+\end{equation}
+A seek into material that a participant excludes, or a change to an edition that participant has not granted, does not override the local decision. That device skips, waits, or leaves synchronization according to its own setting and shows that it has diverged. It \should\ report divergence without disclosing which restriction caused it. Divergence is preferable to treating a shared clock as power over another person's refusal.
+
+\section{Clocks and Error}
+
+A device estimates the offset $\theta$ of the session clock from its own by exchanging four times: local send $t_0'$, remote receipt $t_1'$, remote send $t_2'$, and local receipt $t_3'$. In the manner of the Network Time Protocol \cite{rfc5905},
+\begin{equation}
+\hat{\theta} = \frac{(t_1'-t_0') + (t_2'-t_3')}{2}, \qquad \delta = (t_3'-t_0') - (t_2'-t_1').
+\end{equation}
+
+\begin{proposition}[Offset bound]
+If both one-way delays are nonnegative and the offset is constant during the exchange, then $|\hat{\theta}-\theta|\le \delta/2$.
+\end{proposition}
+
+\begin{proof}
+Let $d_1,d_2\ge 0$ be the outward and return delays, so $t_1' = t_0' + d_1 + \theta$ and $t_3' = t_2' - \theta + d_2$. Substitution gives $\hat\theta = \theta + (d_1-d_2)/2$ and $\delta = d_1+d_2$. Since $|d_1-d_2|\le d_1+d_2$, the bound follows.
+\end{proof}
+
+Network offset is only one source of error. Audio output buffers, display latency, decoder delay, and wireless headphones add device-specific delays that a protocol cannot observe from message times, so clients \should\ offer measured or manual calibration. A device corrects small errors by slight rate adjustment within a bound that preserves pitch, and larger errors by seeking. Required tolerance depends on use: a transcript following speech can lag noticeably without harm, lip synchronization demands far tighter alignment, and several channels of one musical recording split between devices may be unusable at errors that either of the others would accept. A composition \must\ declare its tolerance, and a client unable to meet it \must\ say so.
+
+\section{Distributed Presentations}
+
+A university may host a lecture, an animator the diagrams, a translator a parallel narration, and a critic a commentary. A \emph{compound presentation} is a small signed document naming each resource by work and revision, the correspondences among them, default roles, and tolerances. It is itself a work that can be revised, cited, and shared. Where reproducibility matters it pins revisions; where it follows current heads it \must\ say so and re-evaluate correspondences against each new head, using the resolution outcomes of Chapter~\ref{ch:revision}. A missing or incompatible resource is reported by name. Retrieval across origins is subject to the access rules of each host, and a compound presentation grants no access that its viewer did not already have. Roles in a session are permissions: a controller may be allowed to pause for everyone, while another participant may only follow, and joining a shared session \mustnot\ expose a participant's history or local annotations.
+
+\chapter{Discovery, Federation, and Stewardship}
+
+\section{Separable Services}
+
+Publication, storage, indexing, recommendation, playback, and annotation communicate through documented records, and each may be replaced without migrating the others. A developer can build a specialized listening player against the same records as any other client. Hosts \may\ announce new head records and receive responses using a federation protocol such as ActivityPub \cite{activitypub}, which supplies delivery among independent servers; the authority of a record still derives from its signature and log entry and never from the server that relayed it. Web archives expose past states of resources through datetime negotiation \cite{rfc7089}, and an archive of this system \should\ additionally preserve revision identifiers, which name states exactly.
+
+\section{Moderation}
+
+No single authority decides what every participant must host or see. A host chooses what it stores, subject to the law that applies to it. An index chooses what it lists and \must\ publish its exclusion rules and, where lawful, a record of exclusions. Independent labelling services \may\ issue signed labels against works, revisions, or passages, and viewers choose which to apply. Distributed responsibility does not dispose of the hardest cases. Material that is abusive or dangerous must be removable by the people who hold it, shared digest lists can prevent its readmission, and content addressing must never be presented as a reason that removal is impossible. Passage-level references allow a complaint, correction, or warning to attach to the precise material concerned.
+
+\section{Comments and Annotation}
+
+Discussion attached to references remains connected to the argument it addresses. When the passage changes, the comment is resolved like any other reference and displayed with its outcome, so that a reply to a withdrawn claim cannot appear to answer its replacement. Comments are separate signed objects held by their authors or by chosen hosts. A work's author controls what is displayed in the author's own presentation and not what independent readers may publish elsewhere.
+
+\section{Accessibility}
+
+Captions, transcripts, audio description, sign language video, simplified wording, reduced flashing, reduced motion, and quiet mixes are all companions or editions under the structures already defined. Player controls \must\ meet established accessibility guidelines \cite{wcag22}. An accessibility edition may be made by anyone permitted to make a derivative, without waiting for the original publisher, and may be offered for adoption through a proposal.
+
+\chapter{Economic Architecture}\label{ch:econ}
+
+\section{The Obligation to Account for Cost}
+
+Excluding advertising removes one source of money and none of the expenses. If the expenses are left without a described means of payment, the pressure that brought advertising to other platforms returns, and it returns when hosts are already depended upon. The protocol cannot guarantee that anyone will pay. It can make costs visible, keep several arrangements for meeting them interchangeable, and ensure that no arrangement requires surrendering an invariant.
+
+\section{Kinds of Cost}
+
+Storage recurs for as long as material is kept and was estimated in Chapter~5 as $\Pi_{\text{store}}$. Transmission grows with use. If $y_c$ is the number of retrievals of chunk $c$ in a period, $\ell(c)$ its size, $\varphi_c\in[0,1]$ the share supplied by peers or local caches, and $\pi_b$ the price per byte paid by the host, then the host's transmission cost is
+\begin{equation}
+\Pi_{\text{send}} = \pi_b \sum_{c\in\mathcal{U}} y_c\,\ell(c)\,(1-\varphi_c).
+\end{equation}
+Peer supply moves this cost to participants and does not abolish it, and it may expose their network addresses to one another. Rendering and transcoding cost computation in proportion to the invalidated products. Moderation, review of proposals, answering lawful requests, software maintenance, log operation, and independent observation of logs consume human labour, which falls much less than storage prices do as hardware improves and which is likely to dominate for a small community.
+
+\section{Arrangements for Payment}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}lLL@{}}
+\toprule
+Arrangement & Suited to & Characteristic weakness \\
+\midrule
+Self-hosting & Authors with modest audiences & Fragile availability \\
+Direct patronage & Works with committed audiences & Concentration on already visible authors \\
+Cooperative hosting & Groups sharing capacity and rules & Governance labour; unequal use \\
+Institutional repository & Teaching, research, and archives & Selection by institutional priorities \\
+Voluntary contribution & Shared infrastructure and mirrors & Unpredictable income \\
+Resource charges & Storage, computation, and transmission supplied & Excludes those unable to pay \\
+\bottomrule
+\end{tabularx}
+\caption{Arrangements that may be combined for one work.}
+\end{table}
+
+\begin{definition}[Resource charge]
+A \emph{resource charge} is a payment calculated from a published tariff for a stated quantity of storage, computation, transmission, or human service actually supplied.
+\end{definition}
+
+\begin{requirement}[Transparent charges]
+A host levying resource charges \must\ publish its tariff, state the quantity measured for each charge, give notice before a change takes effect, and retain no billing record beyond what the quantity, the amount, and applicable law require. Metering \mustnot\ be used to build a viewing history. A host \should\ offer prepaid or aggregate allowances that do not associate particular works with an identified person.
+\end{requirement}
+
+The requirement meets a real tension. Charging for transmission requires measuring it, while Invariant~\ref{inv:report} forbids turning playback into behavioural reporting. A host necessarily sees the requests it serves; the discipline lies in recording a total where a total is sufficient. Charges may be paid by an author, a viewer, an institution, or a cooperative on behalf of its members, and the choice \mustnot\ alter rank or conformance.
+
+\section{Preservation and Departure}
+
+Preservation is a promise about years in which present participants may be absent. Suppose keeping a collection costs $c_0$ in the first year, the cost falls each year by a fraction $d$ with $0\le d<1$, and reserved funds earn a constant annual return $i$ with $i+d>0$. Paying at the start of each year indefinitely requires a present reserve of
+\begin{equation}
+F = \sum_{t=0}^{\infty} c_0 \left(\frac{1-d}{1+i}\right)^{t} = c_0\,\frac{1+i}{i+d}.
+\end{equation}
+The expression is a planning identity and no forecast. Storage prices may stop falling, returns may be negative, and media must also be migrated and checked by people. A host \must\ therefore state the period for which retention is funded and \mustnot\ describe storage as permanent without a stated means. Before ending service for reasons within its control, it \must\ give published notice, keep export available throughout the notice period, and identify any successor. Content addressing allows others to adopt a collection without changing identifiers, provided someone obtains the bytes and the right to hold them.
+
+The intended order of survival is explicit. A work should outlive its host, a host's failure should not disturb the protocol, the protocol should outlive its reference implementation, and the whole should outlive the founding steward. Export under Invariant~\ref{inv:port} covers manifests, permitted source materials, revision history, contribution records, correspondences, and the annotations that their holders choose to carry.
+
+\chapter{Governance Against Capture}\label{ch:governance}
+
+\section{Why a Motto Is Insufficient}
+
+A promise to behave well names no forbidden act, assigns no observer, provides no remedy, and can be reinterpreted by its maker. The aim behind such a promise can be approached by asking, of each harm to be avoided, who would be able to commit it, who would notice, and what those harmed could then do. The preceding chapters answer these questions for particular technical acts. Governance must answer them for changes to the rules themselves.
+
+\section{The Invariants}
+
+The five invariants of Chapter~\ref{ch:ads} are closed presentation, absence of compulsion, absence of reporting, viewer refusal, and unsold position. Five further invariants complete the set.
+
+\begin{invariant}[Portable identity]\label{inv:port}
+A work's identity, records, and permitted assets shall be exportable in complete and documented form, and shall remain verifiable on any host without the consent of a previous host.
+\end{invariant}
+
+\begin{invariant}[Honest history]\label{inv:hist}
+No conforming implementation shall present one revision as another, substitute material under an existing identifier, or report an inexact reference resolution as exact.
+\end{invariant}
+
+\begin{invariant}[Open implementation]\label{inv:open}
+The complete specification and conformance suite shall be freely available, and implementing them shall require no permission, fee, account, or secret.
+\end{invariant}
+
+\begin{invariant}[Independence of central services]\label{inv:central}
+Verification, playback of locally held works, and retrieval by identifier from a known host shall not depend on any single organization's service.
+\end{invariant}
+
+Logs, indices, naming services, and signing conveniences tend to centralize even in open systems. A client \must\ accept configuration of its logs and indices, although added observers and mirrors do not lower the evidence from a work's named logs required to report a head as current, and a conforming distribution \mustnot\ make the default irreplaceable.
+
+\begin{invariant}[No withheld local capability]\label{inv:local}
+No conforming implementation or service shall disable, degrade, or reserve for payment a capability that the distributed program can perform on the viewer's device using material the viewer is already permitted to hold. This includes playback with the screen off, adjustment of tempo and pitch, rendering of subtitles, and synchronization of locally held files. No implementation shall introduce a dependency on payment, authentication, or a network service for an operation that could be performed locally with resources already present, where the effect is to make that operation conditional on any of them.
+\end{invariant}
+
+The invariant leaves a developer free to sell a program, or to be paid for building a capability, and leaves a host free to charge for what it stores, computes, or transmits. It forbids shipping a function and then renting back permission to use it. Cloud transcription, remote rendering, and coordination among distant devices may be sold as supplied computation, provided that a local operation is not routed through them to manufacture a charge. The test concerns the effect and does not require proof of motive.
+
+\section{What Licensing Can and Cannot Do}
+
+It is tempting to license the software on condition that it never carry advertising. Such a condition restricts a field of use, which the Open Source Definition does not permit \cite{osd}; a program so licensed may be a reasonable product but is not open source, and the restriction would fragment the body of code that others could reuse. A network copyleft license such as the GNU Affero General Public License requires an operator who modifies the program and offers it to users over a network to make the modified source available to them \cite{agpl}. It thereby exposes changes to examination and allows the unmodified or repaired version to be run by others. It does not forbid a modification that inserts advertising, and it does not reach independent implementations.
+
+Dedication of work to the public domain maximizes reuse and also permits any recipient to build a closed or advertising-financed derivative. That consequence may be acceptable for essays and for the specification text. For the reference implementation, the choice between public domain dedication and network copyleft trades unrestricted adoption against assurance that modifications offered as services remain inspectable. This draft recommends network copyleft for the reference host and client, a permissive license for verification libraries so that independent software can adopt them without friction, and public domain dedication for the specification and test vectors. The recommendation is a policy choice that remains open.
+
+\section{The Conformance Mark}
+
+Three instruments with different purposes are therefore kept independent. The software license protects access to implementation source. The technical specification, freely implementable by anyone, defines interoperable behaviour. Conformance certification establishes that an implementation satisfies the requirements on advertising and viewer autonomy. A proprietary or advertising-financed program may implement the record formats and verification procedures, wholly or in part, and exchange data with conforming software. It may not represent itself as conforming while violating a normative requirement. Interoperability thus does not wait on any organization's approval.
+
+Neither license nor specification can by itself control what may be called conforming. A name or mark held for that purpose can. Its terms \should\ permit use by any implementation that passes the public conformance suite and observes the invariants, require withdrawal on demonstrated violation, publish the evidence and decision, and forbid the holder to charge for the right or to grant exceptions. The mark does not stop anyone from building something else. It denies the something else the ability to present itself to viewers as the system they chose.
+
+\begin{requirement}[Constraints on the steward]
+The organization holding the mark \mustnot\ itself operate the dominant host or index, \mustnot\ derive revenue from advertising or sale of rank, \must\ publish its finances and decisions, \must\ commit in its governing instrument to transfer the mark only to a body bound by the same constraints, and \mustnot\ hold exclusive rights that would let it relicense contributors' code on more restrictive terms.
+\end{requirement}
+
+A steward can still be captured, dissolved, or compelled. The final remedy is departure. Because identities are keys and digests, records are portable, specifications and test vectors are free, and implementations may be copied, participants can establish a successor without asking the old steward to release anything essential. Control of a familiar name and of an existing audience would still be real advantages to the captor, and the design reduces the cost of leaving without making it zero. Doctorow's account of platforms that first serve users and later extract from them identifies the loss of an inexpensive exit as a central enabling condition \cite{doctorow2025}.
+
+\section{Amendment}
+
+Protocol changes proceed by public proposal, stated effect on each invariant, at least two interoperating implementations, test vectors, and a period for objection. A change that weakens an invariant \mustnot\ be released under the same protocol name or mark, whatever majority approves it. Strengthenings are permitted when existing records retain their meaning. Clients \must\ identify the protocol version of every record and \mustnot\ reinterpret an old signature under new semantics.
+
+\chapter{Security and Threat Model}
+
+\section{Assumptions}
+
+Cryptographic functions are assumed to have their stated properties, viewers are assumed able to obtain one authentic client, and at least one log observer among those a viewer consults is assumed honest. Hosts, indices, contributors, and network intermediaries are untrusted. Authors are trusted to speak for their own works and for nothing else. Devices and operating systems are outside the boundary.
+
+\section{Threats}
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.27\textwidth}>{\raggedright\arraybackslash}p{0.38\textwidth}>{\raggedright\arraybackslash}p{0.27\textwidth}@{}}
+\toprule
+Threat & Response & Residual risk \\
+\midrule
+\endhead
+Altered or inserted media & Digest and segment verification & Compromised client \\
+Reversion to an old revision & Increasing head sequence numbers and logs & First contact with a stale head \\
+Different histories shown to different viewers & Inclusion and consistency proofs; checkpoint exchange & Isolated viewers \\
+Stolen author key & Threshold keys, rotation, revocation & Forgeries before revocation \\
+False derivation map & Alignment checks and named signer & Content changes that preserve timing \\
+Malicious media file & Maintained decoders run with minimal privilege & Unknown decoder defects \\
+Resource exhaustion through composition graphs & Limits on depth, size, and render time; cycle rejection & Costly legitimate works \\
+Proposal flooding & Rate limits, local queues, author choice & Labour of review \\
+Impersonating work or alias & Identifier display and alias change notices & Human confusion \\
+Surveillance by hosts & Prefetch, relays, multiple sources & Request metadata \\
+Disappearance of dependencies & Pinned digests, mirrors, explicit report & Permanent loss \\
+\bottomrule
+\caption{Principal threats, responses, and remaining exposure.}
+\end{longtable}
+
+Compositions are untrusted input. A renderer \mustnot\ interpret them as shell commands or pass their strings to a command interpreter, \must\ construct tool invocations from validated structured values, and \must\ refuse network retrieval during rendering except for declared assets obtained through the verifying layer. Containers and codecs have long histories of memory safety defects, so decoding \should\ occur in a process without access to keys or personal records. Signing keys \should\ never reside on a host that serves the public.
+
+\chapter{Conformance}\label{ch:conf}
+
+\section{Profiles}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}lL@{}}
+\toprule
+Profile & Required capabilities \\
+\midrule
+Core verifier & Canonical records, signatures, digests, head sequence, schema closure \\
+Resolver & Core verifier, lineage validation, reference resolution \\
+Listening client & Resolver, audio playback, offline storage, annotations, invariants of Chapter~\ref{ch:ads} \\
+Audiovisual client & Listening client, video, cuts, stems, local selection of variants \\
+Session client & Audiovisual or listening client, correspondences, shared sessions \\
+Host & Content retrieval, uniform publication, export, no substitution \\
+Index & Unsold position, reproducible responses, published exclusions \\
+Log & Inclusion and consistency proofs, public checkpoints \\
+\bottomrule
+\end{tabularx}
+\caption{Conformance profiles.}
+\end{table}
+
+\section{Claims and Their Scope}
+
+\begin{definition}[Conformance claim]
+A \emph{conformance claim} is a signed statement of component, version digest, profile, configuration, suite version, evidence, and claimant.
+\end{definition}
+
+\begin{requirement}[Nontransferable claims]
+A claim \mustnot\ be extended to an enclosing product or service. The conformance mark \must\ distinguish \emph{format compatible}, meaning that records are exchanged correctly; \emph{verifying component}, meaning that a named component passes its profile; and \emph{viewer conforming}, meaning that the complete service and client a viewer meets satisfy every applicable invariant. Only the last may be described without qualification as conforming Revision-Native Media.
+\end{requirement}
+
+\section{Test Cases}
+
+Each test supplies fixed input records and media and states the one expected result. Synthetic audio whose samples encode their own positions makes exact outcomes unambiguous.
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.44\textwidth}>{\raggedright\arraybackslash}p{0.50\textwidth}@{}}
+\toprule
+Case & Expected result \\
+\midrule
+\endhead
+Passage inserted wholly outside the contextual margin & \textsf{Continued} at the shifted time \\
+Passage inserted within the contextual margin & \textsf{Recontextualized} \\
+Marked sentence recorded again & \textsf{Altered}, no sample position \\
+Passage divided around a removed interval, occurrence edges declared & \textsf{Recontextualized} for a surviving part; \textsf{Altered} for the removed interval \\
+Passage removed & \textsf{Withdrawn}, with all ending revisions \\
+Removed passage inserted again in a later revision & \textsf{Rediscovered} \\
+Source interval used twice, marked use removed, two others remain & \textsf{Ambiguous} over both \\
+Filtered asset with declared derivation and occurrence edge & \textsf{Processed}, with attributes \\
+Filtered asset without derivation, lineage declared & \textsf{Altered} \\
+Predecessor passage unaccounted for & Revision rejected \\
+Negation removed under a technical label & Difference displayed beside label \\
+Segment replaced by host & Playback halts for that material and reports failure \\
+Appended segment absent from commitment & Segment refused \\
+Record with an undefined tracking field & Record rejected \\
+Unpaid user plays a local file with screen off and altered tempo & Capability available \\
+Older head offered after newer one & Head rejected \\
+Equal sequence numbers, differing revisions & Equivocation reported \\
+Viewer excludes paid passages & Declared intervals omitted and omission indicated \\
+Query response differing from recomputation & Discrepancy reported with evidence \\
+Companion lacks material for an interval & Declared companion policy applied visibly \\
+Two insertions at one anchor & Merge conflict \\
+Illustration supporting a replaced explanation & Merge conflict \\
+Complete export loaded on an unrelated host & All signatures and digests verify \\
+\bottomrule
+\caption{Initial conformance cases.}
+\end{longtable}
+
+The following adversarial cases use valid signatures, valid schemas, or authentic assets in ways that must nevertheless fail.
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.52\textwidth}>{\raggedright\arraybackslash}p{0.42\textwidth}@{}}
+\toprule
+Adversarial input & Required outcome \\
+\midrule
+\endhead
+Authentic segment from another work & Event refused \\
+Authentic segment at a wrong position or track & Event refused \\
+Authentic segment repeated by a host playlist & Repetition ignored or playback halted with report \\
+Modified initialization segment or edit list & Verification failure \\
+Valid companion not granted by the viewer & Nothing presented \\
+Subtitle companion attempting audio output & Role refused \\
+Signed vector image with an external tracking reference & No retrieval; feature refused \\
+Source samples reused in an unrelated argument & \textsf{Rediscovered}, never \textsf{Continued} \\
+Interval reference with only its first sample retained & Partial coverage reported \\
+Parts of a referenced interval reversed & Order change reported \\
+Passage deleted on one branch and kept on another before merge & Identical \textsf{Contested} result across implementations \\
+Higher sequence head restoring an old revision & Reinstatement displayed \\
+First contact offered a stale head without a recent checkpoint & Freshness unknown or expired \\
+Signed rendition inconsistent with its composition & Render-verified status withheld \\
+Unavailable variant replaced by one with added material & Authorization requested \\
+Paid overlay on an unpaid passage & Overlay alone excluded where separable \\
+Local pitch change routed through a paid service & Conformance failure \\
+Client promoting its own service during playback & Conformance failure \\
+Index client enlarging one result outside its published layout rules & Conformance failure \\
+Core verifier claim applied to a whole platform & Claim rejected \\
+\bottomrule
+\caption{Adversarial negative cases.}
+\end{longtable}
+
+\section{Differential Fixtures}
+
+Two independent implementations given the same records, selections, and resources must report the same structural facts and authorization boundaries. Interfaces, rendering algorithms, and preferences may differ. Each fixture yields a canonical machine-readable result, or, where variation is intended, a stated set of admissible results.
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.52\textwidth}>{\raggedright\arraybackslash}p{0.42\textwidth}@{}}
+\toprule
+Fixture & Required agreement \\
+\midrule
+\endhead
+Original sample reused beside a restored descendant & Both candidates; summary \textsf{Processed} \\
+Two derivation paths reaching different positions & Two candidates; \textsf{Ambiguous} if both witnessed \\
+Signed but contradicted derivation & Same candidates; ineligible under default policy \\
+Nested and overlapping passages & Identical contextual projections \\
+Identifier retained on a branch lacking passage descent & No witness \\
+Fractional correspondence at an interval boundary & Identical rational containment \\
+Reference spanning unequal sampling rates & Both coverage figures \\
+Locally unique, jointly incompatible interval parts & \textsf{Fragmented} \\
+Material trimmed in one revision and restored in the next & \textsf{Fragmented} \\
+Witnessed descendant interval beside reused original samples & Descendant determines summary \\
+Derivation maps crossing at the start of a part & Two candidates retained \\
+Two derivation records applied within one revision & Witness carries both \\
+Occurrence divided into contiguous identical parts & Unchanged projection \\
+Interval of one undivided part & Point summary at its positions \\
+Recontextualized commercial annotation & Not applied automatically \\
+Gain envelope with temporal remapping & Attenuation follows source samples \\
+Standing exclusion against explicit selection & Exclusion holds; conflict reported \\
+Grant removed during buffered playback & No emission beyond declared bound \\
+Corrected narration under default update classes & Accepted \\
+Update adding a companion or paid declaration & Viewer asked \\
+Update removing a paid declaration & Viewer asked \\
+Superseded head with a fresh checkpoint & Greater head found or freshness unknown \\
+Descendant with an earlier composition & Reinstatement \\
+Substitute with unaccepted evidence kind & Viewer asked \\
+Controller seeking into excluded material & Local exclusion holds \\
+Host repeating a segment & Trace unchanged or halted \\
+\bottomrule
+\caption{Differential fixtures.}
+\end{longtable}
+
+These tables specify intended behaviour. A partial reference implementation exercises selected resolution and authority cases on simplified records whose signatures and digests are assumed verified, and the questions it raised are settled in this version. A conformance suite further requires canonical records, signatures, media, one expected result for each case, and where relevant an expected network trace, and independent implementations written by other people.
+
+A network monitor placed beside a client under test \must\ observe no transmission other than requests for declared records and assets, configured index queries initiated by the viewer, log operations, and session messages the viewer enabled. The suite cannot demonstrate the absence of all misconduct in a program, and passing it establishes behaviour on the tested cases. Source availability, reproducible releases, and independent examination supply further evidence.
+
+\chapter{Implementation Order and Open Decisions}
+
+\section{Order of Construction}
+
+The order follows dependency. A reference resolver, a grant and transition evaluator, and the differential fixtures are the first executable objects, since they decide whether the semantics are determinate. Records, canonical serialization, signatures, and content addressing come first, followed by compositions over audio, lineage validation, and resolution. Transcripts and a verifying listening client come next, since they exercise the central guarantees at small cost. Correspondences, stem mixing, and sessions on a single machine and then several machines follow. Proposals and merging require a stable resolver. Multiple cameras, video segmentation, public logs, independent hosts, and indices extend the same foundations. The closed presentation, verified delivery, and no reporting requirements apply from the first client, because a capability once shipped acquires users who object to its removal.
+
+\section{Decisions Not Yet Made}
+
+Several matters require further work or choice. The contextual margin, default update classes, annotation bases, log counts and thresholds, and limits on candidate enumeration are provisional. The record schemas given in Appendix~\ref{app:schema} are sketches, and numerical limits, error codes, and wire formats are unspecified. The tolerance by which derivation maps and nondeterministic renditions are compared has not been established empirically. The policy on declared paid passages may be tightened to prohibition at the price discussed in Chapter~\ref{ch:ads}. Licensing of the reference implementation, the legal form of the steward, ownership and terms of the mark, and funding of at least one log and its observers are undecided. Key recovery that is humane without becoming a means of seizure is unsolved here. Live broadcast, interactive works, spatial video, branching narratives, restricted access encryption, and digital rights management are outside this draft; any access control mechanism later adopted must be examined for conflict with Invariants~\ref{inv:compel}, \ref{inv:open}, and \ref{inv:central}. Storage of large multi-camera sources and compensation of authors have no assured solution.
+
+\section{Conclusion}
+
+The proposed medium keeps a work's identity apart from every file that realizes it. States are immutable and signed, so a publication can improve without erasing what it was. References are resolved against source material, declared lineage, and context, so that change produces an explicit answer that does not confuse surviving bytes with continuing meaning. Recordings, soundtracks, views, and texts remain separable, which allows other people to repair, translate, quieten, rearrange, and accompany a work while credit and endorsement stay distinct. Signed commitments establish authenticity and integrity; verification of renditions addresses fidelity; and an explicit account of grants, restrictions, and session transitions allows a player to refuse any sequence of uses that the viewer did not authorize. The defence ends where evidence ends: at undisclosed agreements, at compromised devices, and at institutions willing to break their own commitments before anyone can compare records. What remains in each case is the ability to see what was signed, to choose among independent implementations and services, and to leave with the work intact.
+
+\appendix
+\chapter{Record Sketches}\label{app:schema}
+
+Schema versions are numbered independently of drafts of this document; the sketches below are at schema version 0.8, reflecting changes to resolution and update classes. The following examples are illustrative and use shortened identifiers. Signature envelopes are omitted. Positions are integer samples, and rates are written as pairs of integers.
+
+\section{Revision}
+
+\begin{lstlisting}
+{
+  "type": "revision",
+  "version": "0.8",
+  "work": "sha256:4be1...",
+  "previous": ["sha256:90aa..."],
+  "composition": "sha256:c03d...",
+  "lineage": "sha256:77f2...",
+  "published": "2026-11-28T12:00:00Z",
+  "key": "ed25519:Qm9v...",
+  "description": "Second paragraph recorded again",
+  "labels": ["substantive"],
+  "paid_statement": "none-declared"
+}
+\end{lstlisting}
+
+\section{Composition Fragment}
+
+\begin{lstlisting}
+{
+  "type": "composition",
+  "version": "0.8",
+  "occurrences": [
+    {"id": "occ-0042", "asset": "sha256:1d9e...",
+     "source": [480000, 710400], "start": [25, 1],
+     "rate": [1, 1], "track": "dialogue", "transforms": []}
+  ],
+  "passages": [
+    {"id": "passage-0042", "occurrences": ["occ-0042"],
+     "script": "sha256:5a10...", "observed": "sha256:8c44...",
+     "references": ["ref-017"], "consideration": null}
+  ],
+  "support": [["occ-0051", "passage-0042"]]
+}
+\end{lstlisting}
+
+\section{Lineage}
+
+\begin{lstlisting}
+{
+  "type": "lineage",
+  "version": "0.8",
+  "from": "sha256:90aa...",
+  "edges": [
+    {"source": "passage-A", "target": "passage-A", "kind": "preserved"},
+    {"source": "passage-B", "target": "passage-B2", "kind": "replaced"},
+    {"source": "passage-C", "target": "passage-C1", "kind": "split"},
+    {"source": "passage-C", "target": "passage-C2", "kind": "split"}
+  ],
+  "occurrences": [
+    {"source": "occ-0007", "target": "occ-0107"}
+  ],
+  "deleted": ["passage-D"],
+  "inserted": ["passage-intro"]
+}
+\end{lstlisting}
+
+\section{Correspondence}
+
+\begin{lstlisting}
+{
+  "type": "correspondence",
+  "version": "0.8",
+  "a": "sha256:aa01...",
+  "b": "sha256:bb02...",
+  "pairs": [
+    {"a": [[120, 1], [900, 1]], "b": [[0, 1], [780, 1]],
+     "kind": "same"},
+    {"a": [[900, 1], [930, 1]], "b": [[780, 1], [810, 1]],
+     "kind": "altered-level"},
+    {"a": [[930, 1], [2520, 1]], "b": [[810, 1], [2400, 1]],
+     "kind": "same"}
+  ],
+  "only_a": [[[0, 1], [120, 1]]],
+  "only_b": [[[2400, 1], [2580, 1]]],
+  "tolerance_ms": 80,
+  "method": "manual",
+  "companion_policy": {"only_b": "suspend-leader"}
+}
+\end{lstlisting}
+
+\section{Head, Grant, and Claim}
+
+\begin{lstlisting}
+{
+  "type": "head",
+  "version": "0.8",
+  "work": "sha256:4be1...",
+  "revision": "sha256:e51c...",
+  "sequence": 7,
+  "valid_from": "2026-11-28T12:00:00Z",
+  "valid_until": "2026-12-28T12:00:00Z",
+  "key": "ed25519:Qm9v..."
+}
+{
+  "type": "grant",
+  "version": "0.8",
+  "resource": "sha256:7ab3...",
+  "revision_rule": "pinned",
+  "capabilities": [["subtitle", "render-text", "lower-third"]],
+  "update_classes": ["media", "text"]
+}
+{
+  "type": "claim",
+  "version": "0.8",
+  "component": "example-verifier",
+  "build": "sha256:19fe...",
+  "profile": "core-verifier",
+  "level": "verifying-component",
+  "configuration": "sha256:aa90...",
+  "suite": "0.8",
+  "evidence": "sha256:c771...",
+  "claimant": "ed25519:Zm9v..."
+}
+\end{lstlisting}
+
+A grant is a local record held by the viewer's client and is not published.
+
+\section{Gain Envelope}
+
+\begin{lstlisting}
+{
+  "type": "gain-envelope",
+  "version": "0.8",
+  "target_asset": "sha256:1d9e...",
+  "intervals": [
+    {"source": [43200000, 44640000], "gain_db": -30,
+     "ramp_samples": 2400, "reason": "sudden-loud-event",
+     "basis": "acoustic"}
+  ]
+}
+\end{lstlisting}
+
+\begin{thebibliography}{99}
+
+\bibitem{activitypub} Webber, Christine Lemmer, and Jessica Tallon, eds. \emph{ActivityPub}. W3C Recommendation, 2018. \url{https://www.w3.org/TR/activitypub/}.
+
+\bibitem{agpl} Free Software Foundation. \emph{GNU Affero General Public License, Version 3}. 2007. \url{https://www.gnu.org/licenses/agpl-3.0.html}.
+
+\bibitem{annotation} Sanderson, Robert, Paolo Ciccarese, and Benjamin Young, eds. \emph{Web Annotation Data Model}. W3C Recommendation, 2017. \url{https://www.w3.org/TR/annotation-model/}.
+
+\bibitem{benet2014} Benet, Juan. ``IPFS: Content Addressed, Versioned, P2P File System.'' arXiv:1407.3561, 2014.
+
+\bibitem{brinpage1998} Brin, Sergey, and Lawrence Page. ``The Anatomy of a Large-Scale Hypertextual Web Search Engine.'' \emph{Computer Networks and ISDN Systems} 30 (1998): 107--117. The appendix on advertising appears in the full version of the paper.
+
+\bibitem{c2pa2026} Coalition for Content Provenance and Authenticity. \emph{Content Credentials: C2PA Technical Specification}, Version 2.3. 2026. \url{https://spec.c2pa.org/}.
+
+\bibitem{cc40} Creative Commons. \emph{Creative Commons Attribution 4.0 International Public License}. 2013. \url{https://creativecommons.org/licenses/by/4.0/}.
+
+\bibitem{chacon2014} Chacon, Scott, and Ben Straub. \emph{Pro Git}. 2nd ed. New York: Apress, 2014.
+
+\bibitem{crosby2009} Crosby, Scott A., and Dan S. Wallach. ``Efficient Data Structures for Tamper-Evident Logging.'' In \emph{Proceedings of the 18th USENIX Security Symposium}, 317--334. 2009.
+
+\bibitem{dash} International Organization for Standardization. \emph{ISO/IEC 23009-1: Dynamic Adaptive Streaming over HTTP (DASH), Part 1: Media Presentation Description and Segment Formats}. Geneva: ISO.
+
+\bibitem{doctorow2025} Doctorow, Cory. \emph{Enshittification: Why Everything Suddenly Got Worse and What to Do About It}. New York: MCD, 2025.
+
+\bibitem{ebur128} European Broadcasting Union. \emph{EBU R 128: Loudness Normalisation and Permitted Maximum Level of Audio Signals}. Geneva: EBU.
+
+\bibitem{ffmpeg} FFmpeg Developers. \emph{FFmpeg Documentation}. \url{https://ffmpeg.org/documentation.html}.
+
+\bibitem{fips180} National Institute of Standards and Technology. \emph{Secure Hash Standard (SHS)}. FIPS PUB 180-4, 2015.
+
+\bibitem{merkle1987} Merkle, Ralph C. ``A Digital Signature Based on a Conventional Encryption Function.'' In \emph{Advances in Cryptology: CRYPTO '87}, 369--378. Berlin: Springer, 1988.
+
+\bibitem{9to5google2024} 9to5Google. ``YouTube Looks to Be Testing Server-Side Ad Injection to Counter Ad Blockers.'' June 12, 2024. \url{https://9to5google.com/2024/06/12/youtube-ad-injection}.
+
+\bibitem{osd} Open Source Initiative. \emph{The Open Source Definition (Annotated)}. \url{https://opensource.org/osd-annotated}.
+
+\bibitem{peertube} Framasoft. \emph{PeerTube Documentation}. \url{https://docs.joinpeertube.org/}.
+
+\bibitem{reproducible} Reproducible Builds Project. \emph{Definitions: When Is a Build Reproducible?} \url{https://reproducible-builds.org/docs/definition/}.
+
+\bibitem{rfc2119} Bradner, Scott. \emph{Key Words for Use in RFCs to Indicate Requirement Levels}. RFC 2119, 1997.
+
+\bibitem{rfc5905} Mills, David, Jim Martin, Jack Burbank, and William Kasch. \emph{Network Time Protocol Version 4: Protocol and Algorithms Specification}. RFC 5905, 2010.
+
+\bibitem{rfc6716} Valin, Jean-Marc, Koen Vos, and Timothy Terriberry. \emph{Definition of the Opus Audio Codec}. RFC 6716, 2012.
+
+\bibitem{rfc7089} Van de Sompel, Herbert, Michael Nelson, and Robert Sanderson. \emph{HTTP Framework for Time-Based Access to Resource States: Memento}. RFC 7089, 2013.
+
+\bibitem{rfc8032} Josefsson, Simon, and Ilari Liusvaara. \emph{Edwards-Curve Digital Signature Algorithm (EdDSA)}. RFC 8032, 2017.
+
+\bibitem{rfc8174} Leiba, Barry. \emph{Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words}. RFC 8174, 2017.
+
+\bibitem{rfc8216} Pantos, Roger, and William May. \emph{HTTP Live Streaming}. RFC 8216, 2017.
+
+\bibitem{rfc8785} Rundgren, Anders, Bret Jordan, and Samuel Erdtman. \emph{JSON Canonicalization Scheme (JCS)}. RFC 8785, 2020.
+
+\bibitem{rfc9162} Laurie, Ben, Eran Messeri, and Rob Stradling. \emph{Certificate Transparency Version 2.0}. RFC 9162, 2021.
+
+\bibitem{rfc9639} van Beurden, Martijn Q. C., and Andrew Weaver. \emph{Free Lossless Audio Codec (FLAC)}. RFC 9639, 2024.
+
+\bibitem{smil} Bulterman, Dick, et al., eds. \emph{Synchronized Multimedia Integration Language (SMIL 3.0)}. W3C Recommendation, 2008. \url{https://www.w3.org/TR/SMIL3/}.
+
+\bibitem{sponsorblock} Ramachandran, Ajay, and Contributors. \emph{SponsorBlock}. \url{https://sponsor.ajay.app/}.
+
+\bibitem{timedevents} World Wide Web Consortium. \emph{Requirements for Media Timed Events}. W3C Group Note. \url{https://www.w3.org/TR/media-timed-events/}.
+
+\bibitem{timingobject} W3C Multi-device Timing Community Group. \emph{Timing Object}. Final Community Group Report, December 3, 2024. \url{https://www.w3.org/community/reports/webtiming/CG-FINAL-timingobject-20241203/}.
+
+\bibitem{viewsyncext} Video Sync. \emph{Browser Extension Listing}. Chrome Web Store. \url{https://chromewebstore.google.com/detail/video-sync/npplmbdcndipnaemaoljdppjodakaicn}.
+
+\bibitem{wcag22} World Wide Web Consortium. \emph{Web Content Accessibility Guidelines (WCAG) 2.2}. W3C Recommendation, 2023. \url{https://www.w3.org/TR/WCAG22/}.
+
+\bibitem{webvtt} World Wide Web Consortium. \emph{WebVTT: The Web Video Text Tracks Format}. \url{https://www.w3.org/TR/webvtt1/}.
+
+\bibitem{wiki-dbe} Wikipedia Contributors. ``Don't Be Evil.'' \emph{Wikipedia}. \url{https://en.wikipedia.org/wiki/Don\%27t_be_evil}. Accessed November 28, 2026.
+
+\end{thebibliography}
+\end{document}

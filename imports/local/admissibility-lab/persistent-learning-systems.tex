@@ -1,0 +1,1157 @@
+\documentclass[11pt,a4paper,oneside]{book}
+\usepackage{iftex}
+\ifPDFTeX\usepackage[T1]{fontenc}\fi
+\usepackage{lmodern,microtype,amsmath,amssymb,tikz}
+\usepackage[margin=3cm]{geometry}
+\usepackage[hidelinks]{hyperref}
+\title{Persistent Learning Systems:\\[0.5em]\large Correction, Anticipatory Construction, and Shared World Models}
+\author{Flyxion\\Independent Researcher}
+\date{November 2026}
+\usepackage{amsthm}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}[chapter]
+\newtheorem{example}[definition]{Counterexample}
+\theoremstyle{plain}
+\newtheorem{proposition}[definition]{Proposition}
+\begin{document}
+\frontmatter
+\maketitle
+\clearpage
+\begin{center}\bfseries Abstract\end{center}
+This monograph proposes a form of machine learning organized around a growing, inspectable history in place of a sequence of separately trained models. Contributions, tests, corrections, and generated works are recorded as events. The current system is computed from those events. A reported error opens an investigation of the results that depend on the implicated components. Evidential status changes only under stated requirements, while the recorded evidence is retained. Software, models, and essays are constructed before they are requested and are maintained while awaiting use. A spatial interface, informed by the turn structure and incomplete information of the 1995 strategy game \emph{Stars!}, lets participants see what is tested, what is uncertain, and where further evidence would matter. A permanent hierarchical address scaffold organizes the collection and supports arbitrary derived views. The treatment includes a small reference implementation and states which parts of the design it leaves unbuilt. Seven experiments are reported. An exploratory run on generated words counted against an earlier scaling prediction, a second on English words compared recorded queries with a baseline using spelling alone, and a third applied criteria fixed before its run, meeting those on diagnosis and discovery and failing the one on computing time. A fourth tested a diagnosis rule for noisy verdicts on new samples, which restored selectivity and missed too many defects when two faults were present. A fifth spent part of the budget probing unexplained failures and did not close that gap. A sixth turned a stream of corrections into rules, which improved pronunciation of reserved words and rechecked far less than rebuilding after every batch, although a single rebuild at the end was cheaper and more accurate. A seventh compared rebuild schedules and found that frequent rebuilding changed errors on arriving words very little at more than three times the cost.
+\par\vspace{2em}
+\noindent\textbf{Keywords:} world models; incremental learning; dependency tracking; belief revision; program synthesis; provenance; persistent simulation
+\clearpage
+\tableofcontents
+\mainmatter
+\part{Motivation and Scope}
+
+\chapter{The Model as a Finished Object}
+Much of present machine learning follows a recognizable cycle. Data are gathered and filtered, a model is trained, the resulting parameters are released, and the released artifact answers requests until a successor replaces it. Mistakes noticed in use may be collected, but the route from a particular report to a particular change is often long and difficult to reconstruct. A person who identifies an error usually cannot learn which other answers rest on the same fault, whether the report was examined, or whether a later version removed the fault without introducing another. The artifact is treated as the thing that knows, and its history is treated as a record of how it was manufactured.
+
+The cycle should not be caricatured. Retrieval systems incorporate new material without retraining, continual learning studies how parameters can be updated while retaining earlier abilities~\cite{kirkpatrick,parisi}, and model editing attempts targeted changes to stored associations~\cite{meng,mitchell}. Software engineering already tracks versions, runs regression tests, and rebuilds only what a change affects~\cite{mokhov}. The proposal developed here has to be judged against these practices at their strongest. Its claim is narrower than the claim that existing systems cannot be corrected. It is that correction, construction, evidence, and use can share one inspectable record, and that a system organized around that record may repair itself more cheaply and more accountably than one in which these relations must be inferred after the fact. This is a hypothesis with measurable consequences, and some preliminary measurements reported near the end of this volume have already forced one version of it to be abandoned.
+
+\chapter{Commitments of the Proposal}
+The first commitment is that history grows by addition. A correction is recorded as a further event and does not alter the event it corrects. The second is that any contribution may bear on any part of the system to which a dependency or a justification can be traced, so that a single observation about one spoken word may lead to the review of a rule shared by many words. The third is that contributors face no lifetime quota. Admission, storage, and processing remain finite, and the rules governing their allocation must be public. The fourth is that works are constructed and tested before anyone requests them, with their maintenance counted as a continuing cost. The fifth is that the state of knowledge is open to inspection, including what is untested, disputed, out of date, or unknown.
+
+None of these commitments guarantees truth. A complete record can preserve a mistaken judgment with perfect fidelity, and a test can pass because it asks the wrong question. Unlimited contribution does not imply unlimited computation, and an append-only design does not remove the obligation to erase material that a person is entitled to have erased. Nor does the proposal require that every influence inside a neural network be recovered. Where dependencies are coarse, the system is expected to say so and to bear the cost of that coarseness, or to reduce it by obtaining justifications that do not pass through the network.
+
+\chapter{Central Thesis}
+A persistent learning system keeps what it learns available for later inspection, correction, recombination, and extension, so that learning is not used up in producing one response. The primary persistent object is the history of construction, evidence, and correction. Trained models, rule libraries, test suites, and rendered maps are replaceable instruments that operate within that history or are computed from it. Replacing a model therefore changes what the system can construct next without erasing what was constructed before or why it was once accepted.
+
+The unifying research question is under what conditions computation spent on one problem durably improves the capacity to solve others. Two systems may return the same answer to a request while differing greatly in what remains afterward. One may retain nothing that a later process can examine. The other may retain a reusable construction, a distinction that was previously missing, a certificate that can be checked independently, or a test that will catch the same mistake again. The relevant measure is the change in later reliable construction, obtained at a stated cost, and the mere accumulation of stored objects does not count as improvement.
+
+\chapter{Related Work}
+Truth maintenance systems record the reasons for beliefs so that retracting an assumption can revise its consequences~\cite{doyle}, and assumption-based variants keep track of the several sets of assumptions under which a statement holds~\cite{dekleer}. Provenance semirings give an algebraic account of how database results combine their sources~\cite{green}. The present proposal borrows the idea that justification is data. It differs in recording the construction of artifacts alongside their justification, and in applying both to objects whose production may include opaque neural computation.
+
+Incremental build systems decide what to recompute by examining recorded dependencies and the values observed during earlier builds~\cite{mokhov}. That work supplies the nearest engineering precedent for dependencies discovered while a construction runs. Inductive logic programming learns relational rules from examples~\cite{muggleton}, library learning grows reusable program abstractions~\cite{ellis}, and the principle of description length offers one measure of whether a larger library has earned its size~\cite{rissanen}. Influence analysis estimates how training examples affect predictions~\cite{koh}, and machine unlearning studies the removal of such effects~\cite{bourtoule}. Learned world models compress observations into predictive internal states~\cite{ha}. Each of these addresses part of the design space. What remains to be shown experimentally is that their combination in one maintained record repays its overhead. Works by Flyxion cited in this volume are the author's own unrefereed documents and are used to fix terminology and to identify starting points, not as independent support.
+
+\chapter{A Running Example}
+A voice system mispronounces a word. A listener reports the intended sound. The system must preserve the report, decide which results deserve review, search for the cause, distinguish a missing rule from a faulty recording or a legitimate difference of dialect, repair what it can, and test whether the repair damages words that were previously correct. Each of these steps appears in later chapters as a definition, a proposition, or an experiment. A full trace opens the part on correction, and a small reference implementation carries out a simplified version of it.
+
+\part{Foundations}
+
+\chapter{Events and Histories}
+An \emph{event} is an immutable record with an identifier, a kind, a payload, the identity of its source, and a finite set of causal predecessors. Uploads, observations, tests, corrections, requests, decisions, and changes of policy are all events. The identifier is derived from the content and the predecessor identifiers by a collision-resistant hash. The analysis below assumes that distinct events never receive the same identifier, which is a cryptographic assumption and not a mathematical certainty.
+
+\begin{definition}[History]
+A \emph{history} is a finite set $H$ of events such that every causal predecessor of an event in $H$ also belongs to $H$. A history $H'$ \emph{unfolds} $H$ if $H\subseteq H'$.
+\end{definition}
+
+\begin{proposition}
+The union of two histories is a history. Union is commutative, associative, and idempotent.
+\end{proposition}
+\begin{proof}
+An event in $H_1\cup H_2$ belongs to one of the two histories, which already contains all of its predecessors. The remaining properties are those of set union.
+\end{proof}
+
+The proposition shows that two replicas can combine their records without losing causal closure. It does not show that their contents agree. Two events recorded without knowledge of each other may report incompatible pronunciations or revise the same component in different ways. Merging retains both, and the evaluation procedure must either resolve the conflict by a stated rule or report it as unresolved. A rule that depends on the order in which a replica happened to receive concurrent events would let identical histories yield different states, so any ordering used by the procedure has to be derived from the events themselves. The present reference kernel implements only the special case of a single totally ordered chain.
+
+\chapter{Growing History and Revisable Acceptance}
+Let $H_t$ be the history held by a replica at time $t$ and $A(H_t)$ the set of claims accepted from it. The design requires $H_t\subseteq H_{t+1}$ but permits $A(H_t)\not\subseteq A(H_{t+1})$. A single new observation may remove many claims from acceptance. Suppose that a set of pronunciations was accepted because a particular dictionary was regarded as reliable. An event showing that the dictionary was transcribed incorrectly enlarges the history and may shrink the accepted set sharply.
+
+This asymmetry distinguishes forgetting from learning that something was mistaken. After forgetting, the system can no longer say what it once held or why. After a recorded correction, it can say both, and can also say what changed its judgment. Lawful removal of content is a further case. The content is erased while an identifier or a substitute marker preserves causal order, and any judgment that can no longer be recomputed is reported as such. The inclusion between histories is therefore an inclusion of recorded event identifiers, and carries no promise that every payload survives forever.
+
+\chapter{The Current State as a Computed View}
+\begin{definition}[State]
+Given a history $H$ and a versioned evaluation procedure $\theta$, the \emph{state} is $X=F_\theta(H)$, where $F_\theta$ is a deterministic function.
+\end{definition}
+
+Two replicas with the same history and procedure obtain the same state. Indexes, accepted claims, review queues, maps, and summaries are parts of the state and may be discarded and rebuilt. Storing them is an optimization, and a stored view that disagrees with recomputation indicates a defect. Neural computation that is not reproducible bit for bit enters the record through its outputs. Model weights are immutable events identified by content hashes, and training or editing appends new weights. Replay reads recorded outputs and does not run inference again. A fresh inference is a new event naming its weights, inputs, and execution settings.
+
+Replay is therefore deterministic over the record even when inference is not reproducible. The two properties should be tested separately, since agreement between replicas says nothing about whether a second inference would produce the recorded output. Recomputing every view from the whole history is simple and expensive. The reference kernel does exactly this, and any serious implementation needs incremental views accompanied by periodic comparison against full replay.
+
+\chapter{Components, Results, and Dependencies}
+A \emph{component} is any versioned object that may be used to produce something else, such as a rule table, dataset, parameter block, program, constraint, or filter. A \emph{result} is an object produced by a construction from components and inputs. A \emph{construction record} names the procedure, the components consulted, the inputs, and the answers received. Records written while a construction runs are distinguished from dependencies estimated afterward, for instance by influence analysis~\cite{koh}. The first kind is exact only if the construction cannot read its environment by an unrecorded route. The second carries statistical uncertainty that must travel with every conclusion drawn from it.
+
+Granularity determines what a record is worth. If each result names only the voice model, every error implicates every output of that model. If it names individual lexical lookups and rules, a fault may be traced to a small part of the system, at a greater cost in storage and instrumentation. Neither extreme is correct in general. The appropriate unit is the one at which components can be versioned independently, tested separately, and repaired without silently changing their neighbours.
+
+\chapter{Claims, Evidence, and Review}
+A \emph{claim} is a testable statement about a component or result, together with a scope and a means of assessment. For a claim $q$, let $E_H(q)$ be all recorded evidence bearing on it and $S_H(q)\subseteq E_H(q)$ the part that the evaluation procedure currently counts as support. The procedure assigns one of three verdicts, accepted, rejected, or unknown. Review status is a separate attribute. Absence of a complaint is never recorded as a passed test.
+
+A \emph{justification} of $q$ is a finite set of evidence items and assumptions that the procedure regards as jointly sufficient while all of them qualify and no stated defeating condition holds. A claim may have several justifications. Retracting one item disables only the justifications that contain it, which is the essential observation behind the labels maintained by assumption-based truth maintenance~\cite{dekleer}. New evidence behaves differently. It may create a justification, defeat one, or establish a conflict that returns the verdict to unknown. Acceptance is consequently not monotone in the history even when the collection of recorded evidence is.
+
+A report opens a review. It need not remove support or acceptance, and whether a claim remains provisionally usable during review depends on the consequences of continuing to use it. \emph{Withdrawal} is a change in qualifying support or acceptance that satisfies the requirements of the procedure. This separation prevents an inexpensive false report from suspending a large body of work, while still allowing a credible report concerning a hazardous action to halt that action immediately under a stricter policy. Truth maintenance and provenance algebra supply starting formalisms~\cite{doyle,dekleer,green}, although neither decides which sources deserve to be believed.
+
+\chapter{Use and Sensitivity}
+A construction record says what entered into a result. It does not say what would have changed the outcome of a test. The two relations answer different questions and have very different costs, so they are defined separately.
+
+\begin{definition}[Use]
+A result $y$ \emph{uses} a component $c$ if $c$ is named in the construction record of $y$, or in the record of an object that $y$ uses.
+\end{definition}
+
+Let a configuration $\kappa$ assign a version to each component. For a test $T$ with fixed execution settings, let $V_T(y,\kappa)$ be the verdict, one of pass, fail, or unknown, obtained by rebuilding the construction of $y$ under $\kappa$ and applying $T$. Each rebuilding is recorded as new events. Let $\Delta(c)$ be a declared set of alternative versions of $c$.
+
+\begin{definition}[Sensitivity]
+The result $y$ is \emph{sensitive} to $c$ relative to $(T,\Delta,\kappa)$ if some $c'\in\Delta(c)$ gives $V_T(y,\kappa[c\mapsto c'])\neq V_T(y,\kappa)$, with both verdicts pass or fail. Joint sensitivity to a set of components is defined by replacing its members together.
+\end{definition}
+
+\begin{proposition}
+Suppose that $V_T(y,\kappa)$ depends only on the versions that $\kappa$ assigns to components used by $y$, including when alternatives are substituted. If $y$ is sensitive to $c$, then $y$ uses $c$.
+\end{proposition}
+\begin{proof}
+If $y$ does not use $c$, replacing $c$ changes no argument on which the verdict depends. Hence no alternative changes the verdict.
+\end{proof}
+
+The hypothesis fails when a rebuilding consults an unrecorded component or selects new components that the original record never named.
+
+\begin{example}[Redundant support]
+Let two components take values $a,b\in\{0,1\}$, let the result pass exactly when $a=1$ or $b=1$, and let the original configuration be $(1,1)$. Replacing either value alone by $0$ leaves the verdict unchanged. Replacing both changes it to fail. Both components are used and jointly relevant, yet neither shows sensitivity by itself.
+\end{example}
+
+Review therefore begins from use. A result is cleared by an independent retest or by sensitivity evidence whose test, alternatives, and configuration are stated. Failure to detect sensitivity one component at a time does not establish independence. Joint testing grows expensive quickly, since a set of $n$ components has $2^n$ subsets even before alternative versions are counted. A practical system must choose which combinations to try from the structure of the construction, from observed failures, and from the consequences of a missed dependency, and must record which combinations it never examined.
+
+
+\chapter{Dependencies on Absence}
+A default may be chosen because no more specific entry exists. The later entry could not have been named in the record, yet its arrival changes the outcome. A pronunciation rule applies because the lexicon contains no exception for the word. A scientific essay rests on no counterexample being known within a stated search. A scheduler starts a task because no task of higher priority is waiting. In each case the construction depends on an answer that was empty. Construction records must therefore include queries, selection conditions, and their answers, including answers such as $\neg\exists r\in L:\mathrm{matches}(r,w)$.
+
+\begin{proposition}
+Suppose that a construction is deterministic and reads its changing environment only through recorded queries, each of which may depend on earlier answers. If replaying every recorded query in a new environment returns the recorded answer, the construction returns the original result.
+\end{proposition}
+\begin{proof}
+By induction on query order. Equal earlier answers lead the construction to issue the same next query, which by hypothesis receives the same answer. After the last query it performs the same remaining computation.
+\end{proof}
+
+A changed answer calls for rechecking and does not prove that the result changes, since the construction may discard the new answer or arrive at the same output by another path. The converse is therefore not claimed. The proposition resembles the justification for verifying traces in build systems~\cite{mokhov}. Its practical consequence is an inverted index from queried keys to results, including keys for which nothing was found. When an entry is added, the index identifies the records whose answers may now differ without replaying the whole collection. Queries over ranges, patterns, similarity neighbourhoods, or entire corpora are harder, because a new object can change an answer without matching any single stored key. Such queries need an index suited to their predicate, or a deliberately coarse record that sends more results to review.
+
+Ordered selection shows why the conditions of a choice belong to the record along with the operations performed. Let candidate rules $r_1,\ldots,r_m$ be tried in a fixed order, and let $a(r_i,w)$ say that $r_i$ applies to the context $w$. The rule $r_j$ is selected exactly when
+\[
+\neg a(r_1,w)\wedge\cdots\wedge\neg a(r_{j-1},w)\wedge a(r_j,w).
+\]
+The choice depends on the failure of every earlier candidate and not on any later one. A record of $r_j$ alone cannot say which additions would displace it. In the English experiment, discarding failed lookups left recall for removed rules below that of a baseline using spelling alone.
+
+Recorded absences are relative to the candidates that the interpreter can ask about. A procedure that tries spellings of at most three letters records nothing about a rule for four, and a procedure without contextual rules records no absence of one. Extending the space of possible components is therefore a change to the interpreting procedure. Its effects must be found by replay, by a predicate declared over past contexts, or by a coarse review of everything the earlier procedure constructed.
+
+\chapter{Construction and Justification}
+Let $D_{\mathrm{build}}(y)$ record what produced an object $y$, and let $D_{\mathrm{justify}}(J)$ record what a particular justification $J$ of a claim about $y$ relies upon. The two need not coincide. A neural network may propose a theorem and a proof that an independent checker then verifies. A later defect found in the proposer leaves that verification intact, although the proposer remains part of the history of how the theorem was found. Conversely, a measurement made long after an artifact was built may justify a claim about it without having contributed to its construction.
+
+Independence must be shown and cannot be assumed from the use of two different programs. A checker has its own dependencies, and a valid proof of a formal statement does not show that the statement expresses what was intended, especially if the proposer also wrote the formalization. Tests supplied by the proposer have the same weakness, as do examples drawn from the data on which it was trained. Where checking is sound and independent for the stated claim, a suspect proposer does not require the withdrawal of everything it produced. Verification then reduces the future evidential burden of a construction. For neural systems this is one of the few available ways to obtain selective correction without first explaining the interior of the network.
+
+\chapter{Support, Acceptance, and Authority to Act}
+A claim may be good enough to display on the map and still be too weak to justify deploying software, sending a message, or removing material. Support is the recorded evidence for a claim. Acceptance is the verdict of the evaluation procedure. Authority concerns a particular action.
+
+\begin{definition}[Action policy]
+A versioned policy assigns to each action type $\alpha$ a set $P_\alpha$ of permitted committers, a set $Q_\alpha$ of required claims, an evidential condition $E_\alpha$ on a history, and a statement of whether and how the action can be reversed.
+\end{definition}
+
+\begin{definition}[Authorized commitment]
+Let $K$ be the history of causal predecessors of a commit event for $\alpha$ by $p$. The commitment is \emph{authorized} if, under the policy version in force in $K$, $p\in P_\alpha$, $Q_\alpha\subseteq A(K)$, and $E_\alpha(K)$ holds.
+\end{definition}
+
+\begin{proposition}
+If an action instance and its committer are fixed by a commit event, the verdict that the commitment was authorized is the same in every history extending the one in which it was recorded, provided that the evaluation procedure named by the event is fixed and its inputs remain available.
+\end{proposition}
+\begin{proof}
+The verdict is a function of the committer, the action, the procedure, and $K$. Extending a history adds no predecessor to an existing event, so none of these arguments changes.
+\end{proof}
+
+This preserves a historical judgment. It does not preserve present justification, and the removal of material may leave the verdict impossible to recompute.
+
+\begin{example}[A message already sent]
+A message is authorized because the claim that its recipient holds a certain role is accepted in $K$. A later event shows the claim to be mistaken, so it is no longer accepted. The commitment remains authorized relative to $K$, an identical new message is no longer authorized on that claim, and the first message cannot be unsent.
+\end{example}
+
+Each policy must therefore say what follows withdrawal: rollback, notice, compensating action, suspension of further actions, or acknowledgement that no remedy exists. A concurrent correction is not a causal predecessor of the commit. Irreversible actions may consequently need a serialization point at which pending objections are collected before commitment, with a cost in delay and availability that the chapter must measure.
+
+
+\chapter{Reflexive Revision and the Interpreting Kernel}
+Write $X_t=F_{\theta_t}(H_t)$ for the state under evaluation procedure $\theta_t$, and $\theta_{t+1}=G(\theta_t,H_{t+1})$ for a revision of that procedure. If $G$ is itself revisable, some boundary must determine how its revision is read, and an endless hierarchy of interpreters would determine nothing. The design separates a small operational kernel, a revisable evaluation layer supplied to the kernel as versioned data, and the recorded policies that authorize changes to the layer. Each revision is judged under the procedure and policy in force before it, so that a proposed standard cannot certify its own adoption merely by declaring itself adequate.
+
+The kernel can be mistaken. Replacing it opens a new interpretive epoch whose opening record names the old and new kernels and retains both readings of the earlier history where both can still be executed. Every evaluation ends in a verdict, an unknown, or a recorded exhaustion of its resource bound. This operational finality is needed for anything to be computed at all. It confers no epistemic finality, since the conclusions of a terminated computation remain open to correction.
+
+\chapter{Three Directions in the Dependency Graph}
+Localization searches backward from a faulty result to its possible causes. Withdrawal moves forward from an implicated component through results already built. Anticipatory construction moves forward from supported components to results that could be built but do not yet exist. The last two share a direction and differ in whether the edges are recorded or potential. Index structures built for withdrawal may serve anticipation, since both begin with a component and ask what follows from it. Withdrawal, however, traverses a finite record, whereas anticipation searches a space that may have no end and whose members have not been checked. No formal duality among the three searches is claimed here. Anticipation is thereby more than caching, since it explores what present knowledge can construct, demonstrate, or explain. Figure~\ref{fig:directions} is the organizing diagram of the book.\begin{figure}[ht]\centering\begin{tikzpicture}[every node/.style={draw,rounded corners,align=center,font=\small,minimum width=2.6cm,minimum height=1cm},>=stealth]\node (c) at (0,0) {Supported\\component};\node (r) at (5,1.3) {Recorded\\result};\node[dashed] (p) at (5,-1.3) {Possible\\result};\draw[->,thick] (c) -- (r);\draw[->,dashed,thick] (c) -- (p);\draw[->,thick] (r.north) to[bend right=35] (c.north);\node[draw=none] at (1.9,2.2) {localization};\node[draw=none] at (3.1,0.25) {withdrawal};\node[draw=none] at (1.7,-1.3) {anticipation};\end{tikzpicture}\caption{Backward localization, forward withdrawal over recorded edges, and forward anticipation over potential edges.}\label{fig:directions}\end{figure}
+
+
+\part{Correction}
+
+\chapter{A Worked Dependency Trace}
+The following trace is carried out by the reference kernel. Its words, sounds, speakers, and rules are invented, and it reports no observation about any real voice. A rule table spells words into sounds, a lexicon holds exceptions, and a fixed formatting string stands in for the voice weights. Four results are constructed for \emph{phone}, \emph{graph}, \emph{one}, and \emph{uphill}. The word \emph{one} is found in the lexicon. The other three are not, and each records that empty answer before consulting the rules. The rules contain no entry for the spelling \emph{ph}, so each of the three also records that no such entry was found.
+
+\begin{center}\small\begin{tabular}{clp{9.2cm}}
+\hline
+Step & Operation & Outcome\\\hline
+1 & Initial tests & \emph{one} and \emph{uphill} pass against recorded expectations; the others are untested.\\
+2 & Report & A speaker gives the intended sound of \emph{phone}. All four results enter review because they share components. Existing support is unchanged.\\
+3 & Diagnosis & A maintainer records that no rule exists for \emph{ph}. Only \emph{one} never made that query, and its review is closed.\\
+4 & Retest & \emph{phone} and \emph{graph} fail; \emph{uphill} passes.\\
+5 & First repair & A rule for \emph{ph} is added. The three results that had received the empty answer are rebuilt.\\
+6 & Regression & The new \emph{phone} and \emph{graph} pass; the new \emph{uphill} fails.\\
+7 & Second repair & A lexical exception for \emph{uphill} is added, and its next construction passes.\\\hline
+\end{tabular}\end{center}
+
+Three features deserve notice. The report widened inspection without deciding anything about the other words. The empty answer in the rule table identified the results that the first repair could change, although no earlier record could have named the rule that was later added. The repair then damaged a result that had been correct, because the letters \emph{p} and \emph{h} in \emph{uphill} belong to different parts of the word. The old, correct output of \emph{uphill} remains in the history with its support, while the faulty rebuilt output is recorded and rejected.
+
+The implementation falls short of the full design in ways that matter for interpretation. The reporter's statement immediately counts as an expectation against which results are tested, with no assessment of the source. The diagnosis in the third step is supplied by a person and is not inferred. The stand-in for voice weights cannot be defective in any interesting way, and so the difficult task of clearing a neural component is not exercised.
+
+\chapter{From One Error to Many Suspects}
+A mispronounced word does not show that every other answer is false. It shows that something on the path that produced it is inadequate for that case, or that the judgment of the output is itself mistaken. Let $U(z)$ be the components used by result $z$, and let $K$ be the components cleared for the fault under review by stated evidence.
+
+\begin{definition}[Suspect set]
+Given a reported result $y$, the \emph{suspect set} relative to $K$ is
+\[
+\mathcal{S}_K(y)=\{\,z : U(z)\cap\bigl(U(y)\setminus K\bigr)\neq\emptyset\,\}.
+\]
+\end{definition}
+
+If $K\subseteq K'$ then $\mathcal{S}_{K'}(y)\subseteq\mathcal{S}_K(y)$, so clearing can only shrink the set. A mistaken clearing shrinks it too, which is why each clearing is a recorded judgment that may later be withdrawn. Membership places a result in review. It does not defeat a justification that is independent of the suspect components. A result with such a justification may remain accepted while its construction is investigated.
+
+The definition applies at whatever granularity components are recorded. In the worked trace, the coarse components are the rule table, lexicon, and voice stand-in, and every result is suspect. Recording individual keys makes finer components available, including keys that returned nothing, and the diagnosis can then implicate one of them. The gain depends on knowing which key to implicate.
+
+Growth can be examined in an idealized setting. Suppose that dependants form a branching tree in which each node has an independent number of children with mean $\mu$, truncated at depth $d$. The expected number of descendants of the root is $\sum_{k=1}^{d}\mu^k$, of which $\mu^d$ lie at the last level. When $\mu<1$ the sum stays below $\mu/(1-\mu)$ for every depth; when $\mu=1$ it equals $d$; and when $\mu>1$ it grows geometrically. Real dependency graphs share descendants, so the number of distinct suspects is at most the number of paths, and fan-out is rarely independent. A single widely used rule can dominate the burden even when typical components have few dependants. Distributions measured on actual records, including their extreme cases, must replace the idealization.
+
+A record of use can be finer than anything visible in the input. In the English experiment, a word may contain a letter whose own rule is never consulted because a rule for a longer spelling consumes it. The record excludes that word from the suspects of a fault in the letter rule, while a resemblance between spellings cannot. The reverse caution also applies. A record that keeps only successful lookups can be less useful than resemblance, since it omits the missing rule altogether.
+
+\chapter{Localization}
+Several explanations may account for one report: a faulty recording, a defective spelling rule, an unrepresented dialect, an error in shared parameters, a mistaken test, or a mistaken reporter. Localization seeks evidence that separates them. Tests and reports therefore belong among the candidates and cannot be treated as a standard standing outside the system.
+
+For a first model, assume that tests are correct, outcomes are deterministic, and every failure is explained by at least one defective component among those the result used. The set $U(y)$ of a failed result is then called a \emph{conflict}.
+
+\begin{proposition}
+Under these assumptions, with failed results $y_1,\ldots,y_m$, a set $\Phi$ of components can explain all the failures only if $\Phi\cap U(y_j)\neq\emptyset$ for every $j$.
+\end{proposition}
+\begin{proof}
+Each failure requires at least one defective component in its own conflict. If $\Phi$ is the set of defective components and misses some $U(y_j)$, that failure has no explanation.
+\end{proof}
+
+The candidate explanations are thus among the sets that intersect every conflict, and the minimal ones are the natural first candidates. This is the structure studied in consistency-based diagnosis of multiple faults~\cite{reiter,dekleerwilliams}. Passing results do not simply exonerate what they used. A defective rule may be masked by a later step, or may affect only some contexts. If one rule maps a letter wrongly only at the end of a word, every passing word that uses the letter elsewhere is compatible with the defect.
+
+Where evidence is plentiful, statistical ranking offers a cheaper heuristic. Spectrum-based localization compares how often each recorded element occurs in failing and passing executions~\cite{abreu}. If $F$ is the number of failures and an element appears in $f$ failures and $p$ passes, the Ochiai score is $f/\sqrt{F(f+p)}$. The kernel experiment orders retests by the scores of recorded queries and updates them after each verdict. The score ranks suspicion and proves nothing about cause. Systematic reduction of inputs or changes can isolate a failure more decisively when constructions can be rerun with parts removed~\cite{zeller}.
+
+A finite budget bounds what any ordering can achieve. With $m>0$ other results still defective and $b$ retests, at most $\min\{b,m\}$ of them can be examined, so recall cannot exceed $\min\{1,b/m\}$. Comparisons across faults of different reach should report this limit. Beyond it, finding more defects requires a diagnosis that places untested results under review, and then the diagnosis has to be judged by what it implicates wrongly and what it misses.
+
+A good next test is one whose outcome distinguishes surviving explanations at low cost. Information gain per unit cost is one criterion when probabilities over explanations are defensible. Without them, the system may prefer tests that divide the minimal candidates most evenly. Either method must retain room for explanations outside its candidate set, since a fault in an unrecorded component cannot be found by reasoning about recorded ones. Repeated failure to explain observations is itself evidence that the record or the fault model is incomplete.
+
+\chapter{Correction as Discovery}
+A single exception repairs one case. An investigation asks what class of cases the error belongs to. Let a \emph{fault hypothesis} be a testable predicate $\pi$ over possible cases, asserting that cases satisfying it are mishandled by the present version for a stated reason. The reported case should satisfy $\pi$. The value of the hypothesis lies in the further cases it picks out, particularly those that nobody has yet reported or even constructed.
+
+A hypothesis is assessed on cases that played no part in forming it. Its precision is the share of tested predicted cases that are in fact mishandled. Its reach is estimated against failures found by an independent sample, since failures sought only where the hypothesis points cannot show what it misses. A very broad predicate may reach every defect with poor precision, and a list of already known words has perfect precision with no predictive content. Description length offers a way to charge each hypothesis for the exceptions it needs~\cite{rissanen}.
+
+Several repairs may satisfy the same report. A new rule for \emph{ph} predicts the correct sound in many words and the wrong one in others. A lexical entry changes only one word. A contextual rule that recognizes boundaries between parts of words may account for both, but requires a representation that did not previously exist. Here correction becomes generative, as the failed regression in \emph{uphill} exposes a distinction that the original vocabulary of rules could not express. The proposed representation enters the library through the same process as other components, with examples, tests, and a record of what it changes. It is not accepted merely because it explains the cases that prompted it.
+
+\chapter{Withdrawal and Restoration}
+Results move among distinct conditions without being deleted. A result may be accepted or not, and independently may be under review or not. A report changes the second attribute. A qualifying failure, a retraction of evidence, or a defeating condition changes the first. Restoration requires a justification that qualifies after the change, obtained by an independent retest, by a surviving justification, or by an argument that the implicated component lies outside the path being relied upon.
+
+Replay equality needs particular care. If every recorded query returns the same answer after a repair, a deterministic construction returns the same output. That shows that the repair did not change the result. It does not show that the result is correct. Earlier support may remain in force if it was unaffected by the fault, but unchanged output cannot create support where none existed.
+
+\begin{proposition}[Completeness]
+If every dependency of every result on an implicated component is recorded, then a traversal of recorded edges from that component places every dependent result in review.
+\end{proposition}
+\begin{proof}
+Each dependent result is joined to the component by a path of dependencies, all of which are recorded. A traversal that follows every recorded edge reaches the end of that path.
+\end{proof}
+
+This lemma is nearly a restatement of completeness. The harder question concerns omission. Consider a tree of dependants in which each edge is independently unrecorded with probability $q$, and let $n_k$ descendants lie at depth $k$, with at least one descendant in all.
+
+\begin{proposition}[Expected omission]
+The expected fraction of descendants not reached from the root is
+\[
+\frac{\sum_{k=1}^{d}n_k\bigl(1-(1-q)^k\bigr)}{\sum_{k=1}^{d}n_k}.
+\]
+\end{proposition}
+\begin{proof}
+A descendant at depth $k$ is reached exactly when all $k$ edges on its only path are recorded, which has probability $(1-q)^k$. Linearity of expectation over descendants gives the formula.
+\end{proof}
+
+Small omission rates compound with depth. Alternative paths can improve recall in a general graph when every one of them reflects the dependency, while omissions caused by one uninstrumented tool will be correlated and may remove all paths together. Independent sampling outside the recorded suspect set is needed to estimate what traversal misses. A reserve of random retests is therefore part of correction even when targeted ordering performs much better on the failures it can see.
+
+\chapter{Correcting the Procedures}
+Tests, constraints, localization methods, and acceptance thresholds can be wrong. Changing them may reverse earlier judgments without changing any artifact. A revision is therefore proposed as a new version and first evaluated alongside the version in force. The differences it would cause are listed, including claims newly accepted, claims newly rejected, actions affected, and cases it can no longer decide. Adoption is then authorized under the earlier policy. The old verdicts remain attributable to the old procedure.
+
+Revisions can undo one another. One procedure may judge a body of evidence in a way that recommends a second, which recommends the first.
+
+\begin{proposition}
+Let a deterministic revision step map a finite set of procedures to itself while the evidence and the revision policy remain fixed. Iteration from any initial procedure eventually reaches either a fixed procedure or a cycle of length at least two.
+\end{proposition}
+\begin{proof}
+An infinite sequence in a finite set repeats a member. Determinism implies that everything after the first repetition recurs with the same period. A period of one is a fixed procedure.
+\end{proof}
+
+A longer cycle can be detected from the recorded procedure identifiers. The kernel should then stop, report the alternatives as unresolved under that evidence, and leave irreversible actions under their stated precautionary rule. New evidence or a separately authorized change of policy may reopen the matter. With an unlimited supply of newly generated procedures no repetition need occur, and a resource bound must end the search. A fixed procedure shows only that the revision step recommends no further change, which is compatible with its being wrong.
+
+\part{Learning}
+
+\chapter{Structures That Can Be Learned}
+Learning in this design means adding or revising versioned components from evidence. The learnable objects include lexical entries, grammatical constructions, inference rules, programs, observation operators, constraints, tests, filters, and neural parameters. They differ greatly in what can be checked about them, but each requires four things: a form in which it is proposed, a means of assessment with a stated scope, a record of what produced it, and a rule for revising or retiring it.
+
+A learned component is itself a result. Its construction record names the examples, existing components, and learning procedure from which it arose, while any justification of it names the evidence that supports its use. These again need not coincide. A pronunciation rule induced from forty words may be justified by its success on other words. If one of the forty is later shown to be mistranscribed, the rule enters review because of its construction, yet independent evidence may keep it accepted. A rule that had no support beyond its training examples has no such protection. The separation also exposes a common weakness, in which the same examples are used to form a structure and then cited as showing that it works.
+
+Examples do not determine a structure uniquely. If the permitted hypotheses are all functions on a domain, and at least one case is unobserved while two outputs are possible for it, then two hypotheses agree on every observation and disagree on that case. Generalization therefore depends on a restriction or preference that the examples did not supply, whether it takes the form of a grammar of permitted rules, a bias toward short descriptions, or the architecture and training procedure of a network. The system records that preference as a component so that it can be compared with others and revised.
+
+\chapter{Growing a Library}
+A \emph{library} is a versioned collection of components together with the rules for combining them. A proposed extension replaces library $L$ with $L'$. The comparison between them lists the cases whose outcomes are preserved, the supported outcomes that change, cases newly covered, and cases that become unknown. A change that revises supported behaviour is permitted, provided that it states the revision and supplies the justification required for it. Requiring every earlier output to be preserved would turn early mistakes into permanent constraints.
+
+One measure of economy is the two-part description length
+\[
+\ell(L)+\ell(E\mid L),
+\]
+where $\ell(L)$ is the length of the library under a fixed encoding and $\ell(E\mid L)$ is the length needed to describe the evidence, including exceptions, with its help~\cite{rissanen}. Adding a general rule is favoured when the reduction in the second term exceeds the increase in the first. The comparison depends on the encoding, and economy is distinct from correctness. A short library may overgeneralize in cases that no evidence yet reaches.
+
+Reach is measured separately. A system that abstains whenever it is uncertain can report few unsupported outputs simply by answering little, so coverage and error must appear together. Observed absence of error also bounds the true error rate only in a statistical sense.
+
+\begin{proposition}
+Let a fixed system be tested on $n$ independent cases drawn from a stated distribution, with error probability $p$ on each. If no error is observed, the exact one-sided upper confidence bound on $p$ at level $1-\delta$ is $1-\delta^{1/n}$, which is at most $\ln(1/\delta)/n$.
+\end{proposition}
+\begin{proof}
+The probability of observing no error is $(1-p)^n$. The values of $p$ not rejected at level $\delta$ satisfy $(1-p)^n\ge\delta$, or $p\le 1-\delta^{1/n}$. The inequality $1-e^{-x}\le x$ with $x=\ln(1/\delta)/n$ gives the second bound.
+\end{proof}
+
+For $\delta=0.05$ the second bound is close to $3/n$. The hypotheses are demanding. Cases chosen near known faults are not draws from the distribution of use, repeated cases are not independent, and a test set consulted while choosing among many libraries is no longer fresh. Methods exist for controlling some forms of repeated reuse of held-out data~\cite{dwork}, but they have assumptions of their own. The record must show which evaluation cases influenced which proposals, and fresh cases must be reserved for claims that matter.
+
+Exceptions offer a concrete setting for cumulative learning. An irregular word may first receive its own lexical entry. Later evidence may show that several such entries share a contextual or morphological regularity, and a proposed rule can then replace them. With exceptions held in a library component $X$ separate from the evidence, a candidate is assessed by the combined length $\ell(L)+\ell(X)$ under an encoding fixed beforehand, subject to preserving the supported behaviour on the cases already known. Preservation on those cases says nothing about reach, which has to be measured on words that played no part in proposing the rule.
+
+Recorded queries also bound the work of introducing such a rule. If the new rule occupies a key within the space the construction already queries, a past construction that never asked for that key is unchanged, by the replay proposition above, provided the other components stay fixed. The constructions that did ask, whether the answer was empty or an older value, are the candidates for retesting. Removing the replaced exceptions identifies a second set in the same way.
+
+Library growth also depends on order. A greedy learner may accept an early rule that makes a better later representation appear unprofitable, since the better representation would require several components to change together. Recorded history allows the learner to be replayed from an earlier point with another order or preference. Such replay is exploration of alternative libraries and creates no obligation to treat the incumbent as privileged beyond the evidence and migration cost that favour it. Library learning systems that extract reusable program abstractions provide a baseline for this part of the design~\cite{ellis}, as does inductive logic programming for relational rules~\cite{muggleton}.
+
+Two kinds of extension differ in what they ask of the record. Learning \emph{within a representation} adds components of a kind that the construction procedure already queries, and recorded lookups can bound which earlier results need retesting. Learning that \emph{extends the representation} adds new kinds of components, predicates, or construction operators. The earlier procedure recorded nothing about them, so the adequacy of its dependency records is itself in question, and wider replay or review may be needed.
+
+\chapter{Neural Proposal and Symbolic Check}
+A neural model can suggest structures and outputs that no hand-written grammar anticipates. In the proposed division of labour a \emph{proposer} $P$ offers candidates and a \emph{checker} $V$ determines which candidates satisfy a specification $S$ well enough to be committed.
+
+\begin{proposition}
+If $V$ accepts a candidate only when it satisfies $S$, and nothing is committed without acceptance by $V$, then every committed candidate satisfies $S$, whatever $P$ proposes.
+\end{proposition}
+\begin{proof}
+A committed candidate was accepted by $V$, and every candidate accepted by $V$ satisfies $S$.
+\end{proof}
+
+The proposition places the whole guarantee on soundness, enforcement, and the specification. The proposer determines how often anything useful passes and what it costs to find. If successive proposals were independent and each passed with probability $r>0$, the expected number of attempts before acceptance would be $1/r$; adaptive proposals do not satisfy this assumption. A checker that rejects everything is sound and useless. A checker with false acceptances is more dangerous under adaptive search than under occasional use, since repeated optimization against its verdicts may find precisely the region where it is wrong. Accepted samples therefore need audits by methods that did not guide the search.
+
+Learned language raises a particular difficulty. A construction may introduce a presupposition that no finite list of trigger words detects. Each construction accordingly declares a set of presuppositions it introduces and any it discharges by supplying its own support. Composition accumulates the remaining obligations. The final message may be committed only when each obligation has qualifying support in the relevant scope. This makes checking compositional, but guarantees only compliance with the declarations. A construction whose declared set omits an implication can pass. The declaration is a claim, tested through counterexamples, review, and use in contexts that expose the missing condition. The initial application to correspondence inherits certificates and message plans from the symbolic specification~\cite{corr}.
+
+Properties fall into different classes. Syntax, types, digital signatures, and some formal proofs can often be checked completely relative to explicit definitions. Distributional accuracy, perceptual quality, and robustness can usually be sampled only within a stated range. Other claims may lack an adequate test and remain unknown. Neural parameters trained on committed material still depend on the whole recorded training procedure. Verification of individual examples does not verify the behaviour of the resulting model, and removal or correction of an example may leave influence that is difficult to measure or erase~\cite{bourtoule}.
+
+\chapter{Learning Across Modalities}
+Speech, text, images, programs, and physical measurements enter a common history while retaining distinct tests and uncertainties. A common event format must not erase these differences. A transcription is a claim about audio, an image label is a claim about an image under a stated vocabulary, and a measurement carries its instrument, calibration, units, conditions, and error estimate. The history relates these objects without turning them into interchangeable observations.
+
+A correction crosses modalities only through a recorded shared component, an explicit correspondence claim, or experimentally supported transfer. If a speech synthesizer and recognizer use the same spelling-to-sound rule, a defect in the rule places both in review. If they merely give similar errors, the similarity suggests a test but establishes no common cause. A text description linked to an image may transfer a name or relation only to the extent that the correspondence itself is supported. A mistaken link can otherwise carry a correction into a domain where it does not belong.
+
+Multiple modalities can supply stronger evidence when their errors are independent. A transcript produced directly from the audio does not independently confirm that audio, just as a generated caption does not independently confirm the image that produced it. Provenance identifies shared ancestors, although independence in the statistical sense may require further experiments. Shared representations learned by a network can improve transfer while widening the suspect set. The system compares that gain with the cost of correction and with narrower components connected by explicit links.
+
+Learning has produced durable improvement only when later constructions benefit under controlled comparison. The experiment freezes the history before a repair, creates a continuation with the new component and another without it, and evaluates both on fresh cases from the declared scope. It records coverage, unsupported errors, computation, maintenance, and regressions. Replaying from the common history isolates the contribution of the accepted change more clearly than comparing two systems whose data and procedures differ in many ways at once.
+
+\part{World Models}
+
+\chapter{Persistence Apart from Observation}
+\emph{Persistent Generative Worlds} argues that a system which generates observations should answer to something that persists whether or not anyone is observing it, and that recent context is a poor substitute~\cite{worlds}. It models that something as a field assigning to each point of a domain a state with components for coherence, flow, unresolvedness, accumulated residue, and appearance. Observations read the field, while changes reach it through proposal, projection onto constraints, and commitment. The present volume adopts the separation between a maintained world and the observations taken from it. It does not require that every world be a field.
+
+Fields suit spatial extent and local dynamics. Graphs express discrete relations, object stores express identity and schema, and learned recurrent states compress experience into forms useful for prediction and control~\cite{ha}. The representations can be combined, provided that each correspondence between them is recorded as a component. Spatial nearness cannot stand in for logical dependence, since two distant regions may use one rule and two adjacent regions may share nothing. Dependency and justification links therefore remain explicit in whatever geometry holds the state.
+
+Persistence in the sense of this volume rests on the history of the preceding parts. The current world is a computed view of committed events. Residue that summarizes past events can make that view efficient, but a lossy summary does not generally permit one event to be removed from it. If two different collections of events yield the same accumulated value, no procedure operating on the value alone can determine which remains after a retraction. Correction needs the retained events, or checkpoints together with the events that follow them.
+
+Two uses of a world must also be distinguished. In a \emph{constitutive} world, such as an invented setting, a committed detail may become part of what is true within that world. In a \emph{representational} world, such as a model of a building, a detail refers to something outside the record. Filling an unknown wall with a plausible colour can make later renderings agree, yet supplies no evidence about the real wall. Both kinds of commitment can persist, but their status must never be inferred from persistence.
+
+\chapter{Observation and Partial Knowledge}
+An \emph{observation operator} $O_a(X)$ maps a world state $X$ and the circumstances of an observer $a$, including position, instruments, permissions, and available time, to a report. The operator reads the maintained state without presenting every part of it. Reports carry the version of the world and operator, the time of reading, and any stated uncertainty. Observers may therefore hold different and out-of-date reports of one world. Disagreement among reports may come from time, access, instrument error, interpretation, or incompatible commitments, and these causes call for different responses.
+
+A renderer sometimes needs detail that the state does not contain. The earlier work treats the first reading of an unresolved region as a write, so that what is invented once is held consistently thereafter~\cite{worlds}. Here that operation is split into two recorded events. An invention proposes and commits detail under a declared policy; an observation then reports it. In a representational world the invented value remains marked as conjectural, and it reduces visual indeterminacy without reducing uncertainty about the external object. A measurement may later support or contradict it.
+
+Unobserved does not mean empty, and observed does not mean permanently known. The age of a report, changes to its dependencies, or revision of the operator may return a claim to review while leaving the historical observation intact. An observer's apparent certainty is a part of the report and requires calibration. The map of knowledge in a later part draws these distinctions directly, showing what a participant has seen and what the maintained system currently supports without treating the two as the same state.
+
+\chapter{Identity, Time, and Late Evidence}
+A maintained world needs a way to say that two states concern the same thing. An \emph{entity} is given an identifier by an event, and later events refer to it. Identity is then a recorded commitment, distinct from resemblance. When evidence shows that two entities were one, a merge event relates the identifiers; when one proves to be two, a split event states which earlier claims pass to which successor and which become unresolved. Neither operation rewrites earlier events. A result that depended on the old identification enters review through the same dependency records as any other.
+
+Two times must be distinguished. The \emph{event time} of a claim is the time in the world to which it refers, and the \emph{record time} is its position in the history. A temperature measured on Monday may be entered on Friday, after predictions have been issued on the assumption that no such measurement existed. Both times belong in the record. A question about what held on Monday uses everything now known. A question about what the system believed on Wednesday replays only the events recorded by then. Confusing them lets later knowledge appear in the justification of an earlier decision.
+
+Suppose that each event $e$ acts on a state through an update $u_e$, and that the current state is the result of applying updates in order of event time to an initial state. A late event then belongs in the middle of the sequence.
+
+\begin{proposition}
+If the updates of a finite collection of events commute pairwise, applying them in any order to a given state yields the same result. In particular, a late event may then be applied to the current state.
+\end{proposition}
+\begin{proof}
+Any ordering can be obtained from any other by successively exchanging adjacent updates, and each exchange preserves the composition by commutation.
+\end{proof}
+
+Counting observations commutes. Assigning the latest reading of a thermometer does not, unless the state retains event times and the update compares them. Where updates fail to commute, the system recomputes from a checkpoint that precedes the late event, applying every later event again, or records an approximation and its error. Commutation also gives no means of removal. Removal requires inverse updates with their conditions, or replay without the removed event.
+
+\chapter{Proposal, Constraint, and Commit}
+Let $Y$ be a proposed next state and $\mathcal{C}$ the set of states permitted by a versioned collection of constraints. One repair rule chooses a permitted state nearest to $Y$ under a metric $d$. The expression
+\[
+\Pi_{\mathcal{C}}(Y)\in\operatorname*{arg\,min}_{Z\in\mathcal{C}}d(Y,Z)
+\]
+is meaningful only when a minimizer exists. If $\mathcal{C}$ is a nonempty closed subset of a finite-dimensional Euclidean space, a nearest point exists. Closedness alone is insufficient in general.
+
+\begin{example}[A closed set with no nearest point]
+In the sequence space $\ell^2$ with orthonormal basis $(e_n)$, let $\mathcal{C}=\{(1+1/n)e_n:n\ge1\}$. Distinct members are more than one unit apart, so $\mathcal{C}$ is closed. The infimum of their distances from zero is one, but no member attains it.
+\end{example}
+
+General statements therefore need an additional condition such as compactness of a suitable portion of $\mathcal{C}$, or, in a Hilbert space, convexity together with closedness. This sharpens the existence result stated in the appendix of \emph{Persistent Generative Worlds}, whose argument already invokes compactness although its theorem statement names closedness~\cite{worlds}. Convex closed sets in Hilbert space also give a unique nearest point. Nonconvex and discrete sets may offer several.
+
+Consider a proposed pronunciation that violates a phonotactic constraint, with two permitted strings at the same edit distance. Without further evidence, distance does not choose between them. The system may retain both as branches or abstain. A fixed arbitrary tie rule yields reproducibility but supplies no reason to believe the selected pronunciation. Even a unique nearest state may be wrong if the proposal or constraints are wrong. A large repair should be visible and may require refusal under a stated threshold.
+
+Repeated proposal and repair define a map $\Psi(X)=\Pi_{\mathcal{C}}(X+\Delta(X))$ where addition and projection make sense. If $\Psi$ maps a complete nonempty space to itself and contracts distances by a factor smaller than one, it has exactly one fixed point. That condition cannot describe many different persistent objects as many fixed points of one global contraction on one connected state space. Such objects require several invariant regions with local conditions, changes of context that change the map, or an account other than global contraction. Learned proposals provide none of these properties automatically.
+
+\chapter{Concurrent Commitment}
+Two proposals that are individually permitted may violate a constraint together. Suppose that a location may hold at most one object, and two replicas independently place different objects there while it is empty. Each local commit satisfies the constraint, but the union of their effects does not.
+
+\begin{proposition}
+Suppose that every locally permitted extension preserves $\mathcal{C}$, and that the merge of any two states satisfying $\mathcal{C}$ with a common ancestor satisfying $\mathcal{C}$ also satisfies it. Then every state obtained from a permitted initial state by finitely many local extensions and merges satisfies $\mathcal{C}$.
+\end{proposition}
+\begin{proof}
+Induct on the number of operations. A local extension preserves the constraint by hypothesis. The inputs of a merge are permitted by induction and descend from the permitted initial state, so the merge hypothesis applies.
+\end{proof}
+
+The merge hypothesis carries the substance and fails for the occupied location. Invariants with this property can often be maintained without synchronous coordination, a question studied in database systems under invariant confluence~\cite{bailis}. Others require the competing proposals to meet at a common decision point, a partition of authority that prevents the conflict, or a compensating change after a temporary violation. These choices differ in availability and in what observers may see.
+
+Joint projection can resolve a known collection of proposals, but it cannot by itself ensure that separated replicas know the same collection. If they select repairs independently, they may choose incompatible states, especially when nearest points are not unique. \emph{Persistent Generative Worlds} proposes admissibility checked at commit time in place of an explicit consensus protocol for its multiplayer write cycle~\cite{worlds}. That suffices where the committing authority sees every relevant proposal or the invariants merge safely. For other distributed cases this volume requires an explicit coordination rule or an explicit allowance for divergence. Independence of two changes must likewise be established from their effects and constraints; disjoint spatial support is insufficient when a global resource or conservation law connects them.
+
+Local agreement also requires precise mathematical language. In a sheaf, compatible local sections glue uniquely by the sheaf condition. Cohomological obstructions arise in more specific extension and lifting problems, for example when locally available choices are determined only up to an additional structure. A claim that a particular incoherence is measured by $H^1$ must identify that structure and the associated exact sequence or torsor. The appendix criterion in the earlier work needs this refinement before it can serve as a theorem here~\cite{worlds}.
+
+\chapter{Prediction as a Recorded Claim}
+A world model is useful partly for what it says before an observation arrives. A \emph{prediction} is a claim recorded with the model version, the information available at the time, the quantity and moment predicted, and a distribution or set of permitted outcomes. A later observation is linked to it by a test. Because the prediction precedes the observation in the history, the record shows that the outcome did not inform it, provided that no other channel carried the outcome earlier.
+
+For an event with true probability $p$, a forecast $q$ scored by the squared error between $q$ and the outcome, coded as zero or one, has expected score $p(1-q)^2+(1-p)q^2$. This equals $(q-p)^2+p(1-p)$ and is smallest when $q=p$. The rule is proper in the sense discussed with participation rewards~\cite{gneiting}. One outcome says little about a probability, and calibration is assessed over groups of predictions that are declared in advance. A model that predicts only easy quantities can score well while being useless for the decisions at hand, so coverage is reported with score.
+
+Failed predictions are reports. They open a review of the model components used, along with the assumptions about initial state, the observation operator, and the instrument. A mismatch cannot by itself say which of these is wrong. Predictions made under a hypothetical intervention have no matching observation unless the intervention is carried out, and the record keeps them apart from forecasts of what will happen unaided.
+
+\chapter{Realizing Detail on Demand}
+No system constructs every detail of a large world in advance. A region may be left unrealized until an observer or a computation requires it. Lazy realization is an economy with a semantic consequence, since the order of requests can influence what comes to exist.
+
+\begin{proposition}
+Suppose that the detail realized at a region $x$ is $F(s,x,B)$, where $s$ is a recorded seed and $B$ a body of inputs fixed before any realization. Then the detail at every region is independent of the order of requests.
+\end{proposition}
+\begin{proof}
+No argument of $F$ depends on which regions were realized earlier.
+\end{proof}
+
+\begin{example}[Order matters for neighbours]
+Let two adjacent regions each receive a height of zero or one, subject to equal heights, and let the first region requested draw its height from its own seed while the second copies its neighbour. If the two seeds propose different heights, the common height depends on which region was requested first.
+\end{example}
+
+Order dependence is often acceptable in a constitutive world, where the history of exploration may legitimately shape the setting. It must then be recorded, so that replay reproduces it. Where independence is required, constraints between regions have to be satisfied by a rule that derives shared boundary values from fixed inputs before either side is filled, or by realizing the connected group together. In a representational world the question is different again. No order of invention turns an unobserved quantity into a measurement.
+
+Realized detail consumes storage and review. It may be discarded and recomputed when its construction is deterministic and its inputs are retained. Invented detail from a source that cannot be replayed is kept as an event if later results depend on it. The choice is the break-even comparison of the economics chapters, applied to regions of a world.
+
+\chapter{Branches and Counterfactuals}
+A \emph{branch} is a causally closed history sharing an ancestor with other histories while containing commitments they need not accept. It may represent a competing explanation, a proposed repair, a planned action, or a deliberately fictional alternative. Its purpose is part of its record. Shared events and components can be stored once, but acceptance and authority are evaluated within the declared branch and policy.
+
+A counterfactual intervention begins from a selected history, changes named conditions, and constructs what follows under stated mechanisms. Copying the history and editing a past event would erase the distinction between observation and supposition. The intervention is recorded as a new hypothetical event with its own descendants. Its usefulness as a causal prediction depends on the mechanisms used, which observation and replay alone do not establish.
+
+Branches merge only where their changed components and claims admit a defined combination satisfying the relevant constraints. Conflicting values may coexist in a record while remaining incompatible in one computed world. A merge procedure may choose among them, construct a new reconciliation, or leave them separate. Choosing by arrival time is reproducible only if the time order is part of the history and gives no evidential reason by itself. Preserving the alternatives permits later evidence to reopen a choice.
+
+The cost of branching grows with the number of changed assumptions and with the failure to share unaffected constructions. A system must summarize inactive branches, allocate computation to branches that distinguish live explanations or serve declared purposes, and expire materialized views under the retention policy. Expiring a view differs from erasing the events that define it. The number of possible worlds may exceed any capacity to construct them, so an unconstructed branch remains a possibility description with no verified state behind it.
+
+\part{Anticipatory Construction}
+
+\chapter{Works Before Requests}
+A conventional generative system begins work when a request arrives. A persistent system may also construct software, models, lessons, proofs, and essays beforehand, test them while no one is waiting, and keep them ready. A \emph{work} is a result with a declared purpose and scope, a construction record, whatever justifications it has acquired, and a history of revisions. A request then becomes first a search for an adequate existing work. Adequacy is judged against the request: the work must address the question, rest on qualifying support for what the use requires, fall within its stated scope, and carry the permissions needed. A near match may be adapted, and the adapted result is a new work whose changes need their own checks.
+
+Retrieval is the point at which anticipation most easily deceives. A finished and tested essay on a neighbouring question can be returned with great confidence and fail to answer what was asked. The system therefore records the correspondence between request and work as a claim, assessable like any other. Where no work qualifies, it may construct one on demand, report what is missing, or decline. Its response should make clear whether the work was retrieved, adapted, or newly constructed, and what remains untested. Building beforehand moves computation earlier in time. It saves nothing for a work that is never found, cannot be adapted, or costs more to keep current than to construct again.
+
+\chapter{Generative Closure and Leverage}
+Fix a time $t$, a supported library $K_t$, and construction operators $\mathcal{G}_t$, each taking finitely many inputs. Define
+\[
+K_t^{(0)}=K_t,\qquad K_t^{(n+1)}=K_t^{(n)}\cup\mathcal{G}_t\bigl(K_t^{(n)}\bigr),\qquad K_t^{*}=\bigcup_{n\ge 0}K_t^{(n)}.
+\]
+Here $\mathcal{G}_t(A)$ denotes everything that some operator can construct from finitely many members of $A$.
+
+\begin{proposition}
+If $\mathcal{G}_t$ is monotone, so that adding inputs never removes outputs, and every output of $\mathcal{G}_t(A)$ already belongs to $\mathcal{G}_t(F)$ for some finite $F\subseteq A$, then $K_t^{*}$ is the least set containing $K_t$ and closed under $\mathcal{G}_t$.
+\end{proposition}
+\begin{proof}
+If $y\in\mathcal{G}_t(K_t^{*})$, it arises from a finite $F\subseteq K_t^{*}$. The stages increase, so all of $F$ lies in some $K_t^{(n)}$, and monotonicity places $y$ in $K_t^{(n+1)}$. Hence $K_t^{*}$ is closed. If $B\supseteq K_t$ is closed, induction using monotonicity gives $K_t^{(n)}\subseteq B$ for every $n$.
+\end{proof}
+
+ Operators that depend on absence need not be monotone, and the union may then contain results whose conditions fail after later additions. Such operators require ordered stages in which a queried set is complete before its absence is used, or explicit branches. Membership in the closure means constructible, not verified.
+
+The closure generally cannot be exhausted. A scheduler explores it within computational, evidential, and economic limits. Its priorities include expected requests and also \emph{generative leverage}, provisionally the number or value of checked constructions that become reachable within a bounded depth and budget when an object is added. A rarely requested lemma, a discovered incompatibility, a link between independent bodies of work, or a shorter library may deserve priority. Raw counts reward trivial variants, so equivalence and usefulness must be measured.
+
+
+\chapter{Essays as Maintained Artifacts}
+An essay kept in this system is represented by its claims, arguments, definitions, sources, and passages, together with the relations among them. A passage states or relies upon claims; an argument connects premises to a conclusion under a stated mode of inference; a source supports a particular claim within a particular reading. When a source is corrected or a definition changes, the recorded relations identify the passages that require review. Passages may remain unchanged where an independent argument still supports what they say.
+
+These relations are not produced as exactly as those of a program. Prose can imply what no extractor identifies, and a rewritten sentence may preserve its wording about one claim while altering another. A mapping from passages to claims is itself a revisable component, supplied by an author, reader, or extraction procedure. Terminology used consistently across several works can be shared as a versioned definition, so that a change is deliberate and its reach visible. Consistency with earlier definitions does not justify the claims made with them, and citation of an author's earlier work establishes where a term came from without independently supporting its application.
+
+Fluency is never recorded as support. Review may check that references exist and say what is attributed to them, that calculations reproduce, that stated deductions follow, and that terms retain their definitions. Judgments of relevance, emphasis, and interpretation may remain disputed and should be shown as judgments. A maintained essay can have a stable published revision while a proposed revision is under review. Readers can then see the text that was issued, the present objections to it, and the changes under consideration without a silent replacement of what they had read.
+
+\chapter{Identity Across Revisions}
+Programs, essays, scientific models, and lessons can retain a persistent identity distinct from any immutable revision~\cite{revmedia}. A \emph{work identifier} refers to a line of development; a revision identifier refers to exact content and its recorded predecessors. References to evidence, execution, or quotation point to a revision, while an invitation to consult the continuing work may point to the work identifier under a stated selection policy. Resolving the latter at different times may return different revisions, and the resolution is recorded whenever later results depend on it.
+
+Identity across revisions is declared rather than discovered from similarity. A complete rewrite may continue a work, while a nearly identical copy adapted to another purpose may begin a distinct one. Branches preserve competing revisions, and a merge records which content and justification each contributes. Authority to designate the preferred revision belongs to the applicable policy. The history keeps rejected alternatives available subject to retention and removal rules.
+
+Persistence has several dimensions. Bytes may survive without an environment capable of executing them; an executable may run after the assumptions that justified it have failed; a justified work may become impossible to discover; and a discoverable copy may lose its relation to its origin. Material preservation, computational reproducibility, evidential continuity, identity, and accessibility therefore require separate checks. An old work remains readable in its original form while its present status changes. Preserving it does not endorse its conclusions.
+
+\chapter{Continuous Testing}
+Tests include regression cases, adversarial cases, independent reconstruction, execution under changed environments, and renewed challenges to long-accepted results. Selection takes account of changes in dependencies, expected use, consequences of failure, elapsed time, and previously unexplored behaviour. Age alone adds no verification. A work that has not been challenged merely has a longer interval since its last assessment, and an unchanged environment must be established by the available record.
+
+Repeated testing creates its own errors. Suppose that a correct work has probability $\alpha>0$ of a false failure on each independent test. The probability of at least one false failure in $m$ tests is $1-(1-\alpha)^m$, which approaches one as $m$ grows. A single failure after a long record therefore calls for review under a stated decision rule, with reproduction or independent evidence where the test is noisy. Repetition can likewise reveal a rare real defect, so successful earlier trials do not erase the new observation. The procedure must declare how it combines dependent trials, adapts its test selection, and controls both kinds of error. Counts of passes have limited meaning without the conditions under which they were obtained.
+
+A test suite is a work with dependencies and revisions. When a defect escapes it, a new test should address the missed class as well as the particular case. Tests used repeatedly to guide repairs also lose their value as fresh evaluation~\cite{dwork}. The system retains development tests for regression and separately accounts for independent assessments of claims whose use demands them.
+
+\chapter{Allocating Finite Computation}
+Possible works can outnumber every budget. A scheduler selects constructions and tests using expected demand, consequences, uncertainty, cost, age, dependants, and generative leverage. These quantities have different meanings and uncertain estimates. A single score conceals a policy about their exchange, so the policy and its inputs are recorded and subject to revision. Immediate safety obligations may take priority over amortized savings, while research on uncommon domains may deserve a share even without a forecast of demand.
+
+\begin{proposition}[A reserved test share]
+Let a fixed set of $N\ge1$ eligible works receive independent scheduling slots. In each slot, with probability $\varepsilon>0$, the scheduler chooses one of the works uniformly. The expected waiting time until a particular work is selected is at most $N/\varepsilon$ slots.
+\end{proposition}
+\begin{proof}
+The reserved share alone selects the work with probability $\varepsilon/N$ in each independent slot. The first such selection has a geometric distribution with expectation $N/\varepsilon$, and other selections can only make the first selection earlier.
+\end{proof}
+
+The guarantee does not extend unchanged to a collection that grows without limit. Reserving a fraction can still leave individual items waiting longer than their evidence remains useful. Age-based queues, deadlines, grouped tests, and explicit retirement from active status are therefore alternatives or complements. A requested action may require a fresh check even when background scheduling has not reached the work.
+
+Leverage presents another difficulty. A construction that needs two missing components gains no value from either one alone but becomes possible with both. Choosing at each step the single addition with greatest immediate value can ignore this pair indefinitely. For coverage-like objectives with diminishing returns, greedy selection under a cardinality limit has a classical approximation guarantee~\cite{nemhauser}, but construction with complementary inputs need not satisfy that property. The scheduler therefore evaluates selected bundles, retains some exploratory capacity, and compares its choices with simple demand-based and random policies under the same budget. Computation spent considering priorities belongs to that budget.
+
+\part{Contribution at Unlimited Scale}
+
+\chapter{Admission and Processing}
+No lifetime quota limits what a contributor may offer. Offering material, recording it, checking it, and incorporating it are nonetheless separate stages with separate costs and delays, and the interface shows which stage each contribution has reached. A recorded upload establishes that something was received from a stated source at a stated point in the causal order. It establishes nothing about the truth, usefulness, or permitted use of what was received.
+
+Storage, bandwidth, admission, and processing remain finite. Let $a(t)$ be the amount of material admitted and retained by time $t$ and $c(t)$ the greatest amount that could have been processed by then. The unfinished amount is at least $a(t)-c(t)$. If material arrives at sustained average rate $\lambda$ while capacity is at most $\mu<\lambda$, this lower bound grows at an average rate of $\lambda-\mu$. Deferral only holds the backlog. Bounding it requires rejection, rate limits, consolidation that reduces the work per item, or more capacity.
+
+Exact duplicates can be recognized cheaply by content identifiers and processed once while every upload remains an event. Near duplicates require a judgment that may be wrong, since a small difference in a recording or document can be the whole point of a correction. Admission rules determine who waits and who is turned away, and so they affect participation as much as any later evaluation. They are versioned, public, and measured for their effect on contributors with rare languages, unusual domains, large files, or intermittent access.
+
+\chapter{Queues and the Order of Review}
+\section*{Stages}
+Contributions pass through stages of different cost. Recording is cheap, screening costs more, examination may need a person, and a change to shared components requires tests of everything it may reach. Let contributions arrive at long-run rate $\lambda$, let a fraction $p_j$ of them require stage $j$, and let that stage complete at most $\mu_j$ per unit time.
+
+\begin{proposition}
+Every queue can remain bounded only if $\lambda p_j\le\mu_j$ for every stage $j$.
+\end{proposition}
+\begin{proof}
+If all queues remain bounded, stage $j$ receives in the long run work at rate $\lambda p_j$, since earlier stages withhold only a bounded amount. It completes at most $\mu_j$. A positive difference would make its queue grow without bound, contrary to the assumption.
+\end{proof}
+
+The binding stage is the one with the smallest ratio $\mu_j/p_j$, and capacity added elsewhere does not raise the sustainable rate. In stationary conditions the mean number of items waiting or in service equals the arrival rate multiplied by the mean time an item spends there, a relation proved under general conditions by Little~\cite{little}. At a given arrival rate, a larger average number of items present therefore goes with a longer average stay. The order of service can change both, and it decides which items bear the delay.
+
+\section*{Which Report First}
+Suppose that $n$ items are waiting for a single examiner, that item $i$ takes time $\tau_i>0$, and that harm accumulates at rate $w_i\ge0$ until its examination is complete.
+
+\begin{proposition}
+If all items are present at the start, total accumulated harm $\sum_i w_iC_i$, where $C_i$ is the completion time of item $i$, is minimized by examining them in nonincreasing order of $w_i/\tau_i$.
+\end{proposition}
+\begin{proof}
+Consider adjacent items with $i$ before $j$. Exchanging them leaves all other completion times unchanged and alters the total by $w_i\tau_j-w_j\tau_i$. The exchange cannot lower the total when $w_i/\tau_i\ge w_j/\tau_j$. Any order can be brought to the stated one by adjacent exchanges none of which raises the total.
+\end{proof}
+
+This is the ordering rule of single-stage scheduling due to Smith~\cite{smith}. Its assumptions are rarely met. Harm rates and examination times are estimates, new items keep arriving, and an item with a low ratio may then wait indefinitely. A reserved share of capacity, of the kind used for tests, bounds that wait for a fixed set of items at some cost to the total. The weights themselves express a judgment about whose harm counts and how much, which the policy has to state. Reports that predict their own urgency invite exaggeration, so estimates are checked against later findings and the check is recorded.
+
+\chapter{Repeated Uploads and Independence}
+The same material may be uploaded many times. Each upload records an act, possibly by a different person, at a different time, with different context or permissions. The number of such events is a measure of repetition. Whether repetition strengthens a claim depends on how the events arose.
+
+\begin{proposition}
+Let $H$ be a hypothesis and $E_1$ an item of evidence. If a second item $E_2$ is a deterministic function of $E_1$, then wherever the probabilities are defined, $P(H\mid E_1,E_2)=P(H\mid E_1)$.
+\end{proposition}
+\begin{proof}
+Given $E_1=e$, the value of $E_2$ is fixed. Conditioning additionally on that value adds no restriction to the event $E_1=e$.
+\end{proof}
+
+A copied file therefore adds nothing about what the file depicts once the original is known. The act of copying can still be evidence about another question, such as how widely the file has circulated. Combining several observations by multiplying their separate likelihood ratios is justified when they are conditionally independent under each hypothesis. A thousand reports derived from one source do not satisfy that condition. Separate people using one instrument, dataset, model, or reference may also share an error.
+
+Provenance records known common ancestors and allows reports to be grouped before their weight is assessed. It cannot reveal an undisclosed source or a shared habit of mind that no record mentions. Independence is therefore a claim with its own evidence. Agreement obtained by different methods, from participants who had no access to one another's results, carries more information than repeated endorsement of a visible answer, provided that the methods really can fail in different ways. The interface shows the number of uploads, the number of known distinct origins, and the unresolved extent of their dependence separately.
+
+\chapter{Limits to Corroboration}
+Many reports about one target feel like strong evidence. How much they add depends on how they move together.
+
+\begin{proposition}
+Let $X_1,\ldots,X_n$ be indicator variables recording whether each of $n$ reports asserts a claim, with common variance $\sigma^2$ and common pairwise correlation $r\ge0$. Then
+\[
+\operatorname{Var}\Bigl(\frac1n\sum_{i=1}^{n}X_i\Bigr)=\sigma^2\Bigl(r+\frac{1-r}{n}\Bigr).
+\]
+\end{proposition}
+\begin{proof}
+The sum has variance $n\sigma^2+n(n-1)r\sigma^2$. Division by $n^2$ gives the formula.
+\end{proof}
+
+As $n$ grows the variance of the share approaches $r\sigma^2$ and not zero. Further reports of the same kind stop sharpening the estimate once the shared part of their variation dominates. With $r=0.2$, a hundred reports have the variance of fewer than five independent ones, since $r+(1-r)/n=0.208$. The calculation concerns how precisely the share of assertions is known under this model. It says nothing about whether the share tracks the truth, which depends on what produces the common variation. A shared source of error can make every report agree while all are wrong.
+
+Aggregation should therefore group reports by known origin before counting, choose further requests for judgments that can differ from those already received, and show the number of origins beside the number of reports. A request sent to a person who has not seen the earlier answers, using another instrument or source, can be worth more than many repetitions. Such requests cost more to arrange, and the scheduler weighs them like any other test.
+
+\chapter{Adversarial and Mistaken Corrections}
+A system in which any datum can bear on the whole is exposed to poisoning and disruption. Reports may trigger inspection broadly while changing accepted state only through stated evidential requirements. The threat model distinguishes honest error, a single hostile contributor, many identities under one controller, colluding independent people, and compromised tests. Each is analyzed for what it can trigger, what it can change, and what it costs both the contributor and the system.
+
+A report may cost little to make and much to investigate. If every report receives the same examination, an adversary can exhaust capacity without ever causing a false claim to be accepted. Inexpensive screening, aggregation of reports about one target, limits on the work each source can demand, and priority for reproducible evidence reduce the asymmetry. Each can also delay a correct report from someone unfamiliar to the system. Limits applied to identities multiply when one controller can create many of them at little cost. General resistance to multiple identities without some trusted source of distinction is not promised~\cite{douceur}, and strict identity requirements may exclude legitimate anonymous reporters. Reputation earned from earlier accuracy helps allocate attention but can be accumulated for later abuse and can entrench those already trusted.
+
+Training introduces a quieter attack. Material that appears harmless item by item may alter the behaviour of a learned component, and demonstrations against large web-collected datasets show that poisoning them can be practical~\cite{carlini}. Content identifiers detect changes after recording but do not show that the original content was benign. Learned versions are therefore compared before adoption, their training sets remain recorded, and consequential commitments retain checks that do not pass through the same material. A reversible commit permits an earlier version to be restored. It cannot reverse actions already taken in the world.
+
+\chapter{What a Contributor Sees}
+A contributor receives an identifier for each submission and can follow its state: received, recorded, waiting, examined, acted upon, declined, or returned for more information. Each transition carries its time and, for a decision, the reason and the policy applied. A submission that will not be examined under current capacity is marked as such, because an indefinite pending state conceals a refusal. Estimated waiting times are recorded as predictions and compared with what occurred.
+
+A declined or disputed submission has a route of appeal with its own limits on cost. A later change of policy or component may make an old submission relevant, and the record of what it addressed allows it to be found. When a contribution leads to a correction, the contributor can see which results changed and which reviews it opened. This information supports credit, and it also lets a contributor discover that a report was understood to mean something else. Participation without an account may be permitted with narrower follow-up, and nothing in the record requires a public identity where policy protects it.
+
+\chapter{Governing Commitments}
+Open submission does not confer open authority to commit. Action policies state who may commit each kind of change and what is required. They must also state how permitted committers are appointed and removed and how disputes between them are settled. A change of policy is itself an action under an earlier policy, so the first policy cannot derive its authority from the same procedure. Its custodians, assumptions, and means of replacement are declared openly.
+
+Contributors may challenge a required claim without holding authority over the action that depends on it. A policy specifies which challenges suspend commitment, which open review while action continues, and who decides when the classification is disputed. Low thresholds permit obstruction; high thresholds may leave a serious objection without effect. Delay from submission to recognition, and from recognition to the last affected commitment, is measured. A partitioned system may continue acting before an objection reaches every replica, in the manner described in the chapter on concurrent commitment.
+
+Authority can concentrate in those who maintain tests, rank queues, operate servers, or define the identity of a work, even when the history is open. Custodians may become inactive or serve narrow interests. A record exposes some of these choices and provides no guarantee that anyone will correct them. Where licences, access, and privacy permit, participants may continue from a shared history under another policy. Such a branch preserves its common ancestry and clearly identifies where acceptance and authority diverge. The ability to copy data does not transfer permission to perform actions held by the original system.
+
+\chapter{Consent, Removal, and Private Material}
+An append-only history meets a legitimate need to remove material. The design separates causal metadata from removable content. Content may be erased, or stored encrypted and made unreadable by destroying every applicable key, while a minimal marker preserves necessary order. Destroying one key accomplishes nothing if plaintext, backups containing the key, or other copies remain. Even a marker may disclose information. A plain hash of guessable content permits candidates to be tested against it, and sources, times, or links can identify a person without the content. Randomized commitments and restricted metadata reduce some disclosures, subject to the removal policy for their secrets and context.
+
+A removal request is traced through raw content, replicas, caches, derived works, test sets, indexes, and trained components. Dependants enter review and are rebuilt without the material where required and possible. Removal of an example from a training record does not remove its influence from existing weights. Retraining without it, approximate unlearning, and retiring the model offer different guarantees and costs~\cite{bourtoule}. Retraining may exclude the item while retaining copies obtained from another source; approximate methods require tests whose limits are stated.
+
+Earlier views cannot always be replayed after removal. The history must report which judgments are no longer reproducible and avoid replacing the missing input with an unexplained summary. Determinism applies to the surviving record, its markers, and the declared procedure. Joint contributors may disagree about removal, some material may be subject to preservation duties, and copies outside the system may remain beyond its control. Resolving authority in those cases requires applicable policy and law. The technical design can show affected dependencies and carry out an authorized decision; it cannot decide who has the right to make it.
+
+\part{The Economics of Maintained Work}
+
+\chapter{Amortizing Construction and Verification}
+A work constructed and checked once need not be paid for again at every later use. For a work used $n\ge1$ times, the average cost per use is
+\[
+\overline{C}(n)=\frac{C_{\mathrm{build}}+C_{\mathrm{maint}}(n,\tau,\chi)}{n}+C_{\mathrm{adapt}},
+\]
+where $C_{\mathrm{adapt}}$ is the mean cost of finding and adapting it for one use, $\tau$ is the time for which it is maintained, and $\chi$ is the rate at which its dependencies change. Let $C_{\mathrm{demand}}$ be the cost per use of producing and checking an equally reliable answer when asked. Advance construction is cheaper exactly when $\overline{C}(n)<C_{\mathrm{demand}}$. The requirement of equal reliability is essential, since an unchecked answer produced on demand and a maintained work with a stated justification are different goods.
+
+A simple model makes the terms visible. Suppose that maintenance costs $C_{\mathrm{maint}}=\kappa\chi\tau+un$, where $\kappa$ is the cost of responding to one change and $u$ is any maintenance incurred by each use. Write $g=C_{\mathrm{demand}}-C_{\mathrm{adapt}}-u$ for the gain per use.
+
+\begin{proposition}[Break-even use]
+Under this model, if $g>0$, prior construction is cheaper exactly when
+\[
+n>\frac{C_{\mathrm{build}}+\kappa\chi\tau}{g}.
+\]
+If $g\le0$ and $C_{\mathrm{build}}+\kappa\chi\tau>0$, no number of uses makes it cheaper.
+\end{proposition}
+\begin{proof}
+The condition $\overline{C}(n)<C_{\mathrm{demand}}$ is equivalent, after multiplication by $n$ and rearrangement, to $C_{\mathrm{build}}+\kappa\chi\tau<ng$. Division by $g$ gives the first claim. When $g\le0$ the right side is never positive.
+\end{proof}
+
+The threshold rises with the length of maintenance and with the pace of change. A lesson on settled arithmetic and a guide to a frequently revised programming interface may receive the same number of requests and differ greatly in the economy of keeping them. The model omits shared maintenance, in which one repair restores many works, and correlated change, in which one revision disturbs them all. Both are properties of the dependency graph and have to be measured from it. Computation performed during idle periods may also be cheaper than computation performed while someone waits, and shorter delay has value of its own. These gains are reported separately so that they do not conceal a rise in total resource use.
+
+\chapter{Portfolios and Unused Works}
+Many anticipated works will never be requested. Judging only those that were used overstates the return, so the comparison charges construction and maintenance to the whole portfolio. For work $i$, let $N_i$ be its uncertain number of uses and let the other quantities carry the same index. Under the linear model, its expected net saving is
+\[
+\mathbb{E}[N_i]\,g_i-C_{\mathrm{build},i}-\kappa_i\,\mathbb{E}[\chi_i\tau_i],
+\]
+treating $g_i$ and $\kappa_i$ as fixed. The expected portfolio saving is the sum of these quantities when costs are separable, whether or not demands for different works are independent. Their variation does depend on that relation. Works that all serve one passing interest may lose their demand together.
+
+If a few works supply most of the savings, an average gives a poor description of the portfolio. The report includes the distribution of returns, the share of works never used, maintenance still committed, and the sensitivity of the total to its largest contributors. Forecasts are recorded before demand is observed and compared with it afterward. Retiring a work from active maintenance ends further spending on it while retaining its history under the preservation policy. Money and computation already spent should not by themselves keep it active; the decision concerns future cost and future value. A retired work is marked accordingly and requires renewed checks before it is offered with its former status.
+
+A work may also have value that request counts miss. It may supply a missing input to later constructions, expose a defect, or establish that an approach fails. Such leverage must be demonstrated through later checked results or defended as exploratory spending with an explicit budget. Otherwise any unused work could be described as valuable in potential. Retention alone does not accumulate intellectual capital. Poorly indexed and mutually inconsistent constructions can become a growing liability.
+
+The person who bears a cost need not be the person who gains from reuse. One contributor may verify a rule that thousands later use, while another adds works whose maintenance falls on shared resources. Shared benefit can leave verification undersupplied because each participant prefers someone else to perform it. Credit, funding, admission limits, and obligations of maintenance alter these incentives and introduce their own opportunities for manipulation. The economic evaluation therefore records both aggregate cost and its distribution. A system that saves computation overall by imposing unpaid review on a small group has transferred part of the expense, and the comparison must count it.
+
+\chapter{When to Refresh a Maintained Work}
+A work can be rebuilt as soon as a dependency changes, at intervals, or when next requested. Suppose that relevant changes to its dependencies occur as a Poisson process of rate $\Lambda$, that requests for it occur as an independent Poisson process of rate $\nu$, that every relevant change makes it stale, and that rebuilding takes negligible time.
+
+\begin{proposition}
+Rebuilding at every change costs $\Lambda$ rebuilds per unit time in the long run. Rebuilding only at the first request after a change costs $\Lambda\nu/(\Lambda+\nu)$, and a share $\Lambda/(\Lambda+\nu)$ of requests then waits for a rebuild.
+\end{proposition}
+\begin{proof}
+The first claim is the rate of changes. Under the second policy a cycle begins fresh, lasts until a change, which takes mean time $1/\Lambda$, and then until a request, which by memorylessness takes mean time $1/\nu$. One rebuild per cycle gives the stated rate. A cycle contains on average $\nu(1/\Lambda+1/\nu)=\nu/\Lambda+1$ requests, of which exactly one waits.
+\end{proof}
+
+Rebuilding on request never costs more rebuilds than rebuilding at every change, and its rate is below both $\Lambda$ and $\nu$. The saving is large for works that change often and are seldom asked for. The price is delay, paid by a particular requester, and a stale state that must be disclosed while it lasts.
+
+A third policy rebuilds at fixed intervals of length $T$ whenever a change occurred during the interval. An interval contains a change with probability $1-e^{-\Lambda T}$, so the long-run rate is $(1-e^{-\Lambda T})/T$. At time $t$ after the start of an interval the work is stale with probability $1-e^{-\Lambda t}$, and averaging over the interval gives a stale share of time equal to
+\[
+1-\frac{1-e^{-\Lambda T}}{\Lambda T}.
+\]
+Longer intervals lower the rate of rebuilding and raise the share of time during which the work is stale. When one component serves many works, changes arrive for all of them together, and a batched rebuild can share setup and testing. The model's assumption that every change matters is pessimistic: recorded queries allow a change that alters no answer to be set aside without rebuilding.
+
+\chapter{Comparing Maintenance Schedules}
+Let each schedule $s$ incur a maintenance cost $B_s$ and a number of errors $E_s$ on the same stream, and let one error cost $r\ge0$ in the units of $B_s$. Its total is $B_s+rE_s$.
+
+\begin{proposition}
+For a finite set of schedules, the prices $r$ at which a given schedule is cheapest, ties included, form an interval, possibly empty. A schedule that is no better than another in either quantity and worse in one is never the sole cheapest at a positive price.
+\end{proposition}
+\begin{proof}
+Schedule $s$ is cheapest where $B_s-B_t+r(E_s-E_t)\le0$ for every $t$. Each condition holds on a half-line or the whole line, or nowhere, and an intersection of such sets with $r\ge0$ is an interval. If $B_t\le B_s$ and $E_t\le E_s$ with one inequality strict, then $B_t+rE_t<B_s+rE_s$ for every $r>0$.
+\end{proof}
+
+The proposition allows a comparison to be reported without choosing a price. In the schedule experiment of the evaluation part, the mean cost of waiting until the end was about $213{,}000$ constructions with $3115$ errors, and that of never rebuilding about $258{,}000$ with $2682$. Their totals are equal when an error is priced near $104$ constructions. Under the same measures, the schedule rebuilding at every fourth batch used more constructions than never rebuilding and made slightly more errors on average, so it was dominated, even though it ended with a more accurate library. The apparent contradiction shows that the comparison omitted something of value. If final accuracy matters, it enters the totals as a third quantity with its own price.
+
+Mean quantities conceal variation between streams, and boundaries between nearly equal schedules move widely when error differences are small. Costs measured in one unit, such as constructions, also leave out storage, human attention, delay, and the harm of particular errors, which need not be equal. The report therefore gives the measured quantities, the dominated schedules, the intervals of price on which each remaining schedule is cheapest, and how much these change across samples. The choice of price belongs to those who bear the costs.
+
+\part{The Semantic Scaffold}
+
+\chapter{Stable Addresses}
+A large collection needs a local organization whether or not anyone looks at it as a map. The scaffold supplies one by giving every item a permanent hierarchical address. Most participants will meet only its neighbourhoods. A participant who withdraws to the widest view and advances the clock sees that the regions through which local work has moved belong to one connected universe whose outline was laid down at the beginning. The scaffold may take its first arrangement from a scan of existing embeddings, in the manner of graph visualizations of word vectors in which edges join words closer than a chosen threshold and a force-directed layout reveals clusters~\cite{word2vec}. Its purpose afterward is consistency. A position is a convention comparable to a library shelf mark and need not assert anything true about meaning.
+
+\begin{definition}[Scaffold]
+A \emph{scaffold} consists of a frozen template function $\sigma$ from initial item descriptions to finite paths in a rooted tree, a seed $s$, and a hash function $h$. The address of an item $i$ with immutable initial description $d_i$ is the path $a(i)=\sigma(d_i)\cdot h(s,i)$, where the digits of the hash extend the coarse path.
+\end{definition}
+
+\begin{proposition}
+For fixed $\sigma$, $s$, and $h$, the address of an item is independent of the order in which items arrive and never changes. If paths returned by $\sigma$ have one fixed length and $h$ is injective on the items present, distinct items have distinct addresses.
+\end{proposition}
+\begin{proof}
+The definition of $a(i)$ mentions no other item, no arrival time, and no later state. With coarse paths of equal length, equality of two addresses implies equality of their hash suffixes, and injectivity then identifies the items.
+\end{proof}
+
+Injectivity of a practical hash is an assumption about collisions. If $\sigma$ is computed by a neural model, its output is recorded once as an event, so that later hardware cannot move an item by calculating it differently. A cell of the tree contains all addresses that extend its path, and subdividing a crowded cell exposes further digits without moving anything. An octree gives a three-dimensional rendering of such a hierarchy, though neither three dimensions nor equal branching is essential. A poorly placed item receives additional links or aliases and keeps its address.
+
+Software Galaxies renders the dependency graphs of package managers as navigable three-dimensional clouds and stores each graph as labels, links, and positions~\cite{pm}. It shows that very large relational structures can be explored visually. Its layouts do not by themselves supply permanence under insertion, which the scaffold obtains by taking addresses from the definition above and treating any relaxed layout as a view.
+
+\chapter{Zoom, Time, and Summaries}
+Each level of the hierarchy presents summaries of what lies beneath it: how much is present, how much has been tested, how old the tests are, and where reviews remain open. If a summary of two disjoint regions can be combined by an associative and commutative operation with an identity, summaries can be assembled from child cells in any grouping. Counts have this property. A maximum also has it, but removing the item that attained the maximum cannot be handled by subtraction and requires recomputation from retained values. The choice of summary therefore determines the cost of correction and removal.
+
+Moving through time means evaluating successive causally closed portions of the history. Regions appear as items arrive, brighten as tests accumulate, fade as evidence ages under a stated rule, and show warnings where reviews are open. A correction changes colour, links, contents, or status while leaving location fixed. An accelerated replay is a view of recorded change and carries no evidential weight of its own. A sparse region indicates little recorded material under the present scaffold, which is different from showing that there is little to know there.
+
+\chapter{Views as Filters}
+Let $I$ be the items and $a:I\to\mathcal{A}$ their assignment of addresses. A \emph{filter} maps addresses, possibly with other recorded data, into a view space. It may fold distant regions together, separate neighbours, or arrange items by a relation that played no part in the first scan.
+
+\begin{proposition}
+If $a$ is injective and $g:I\to V$ is any assignment of items to a view space, there is a filter $f:a(I)\to V$ with $g=f\circ a$.
+\end{proposition}
+\begin{proof}
+Each element of $a(I)$ is the address of exactly one item. Define $f(a(i))=g(i)$.
+\end{proof}
+
+The scaffold thus places no limit on which views are possible, but it affects their price. Where related items already lie near one another, a short filter may reveal the structure. Where the arrangement is unrelated to the desired view, the filter approaches a lookup table and carries all the meaning itself. The description length of a filter, including the data it consults, measures how far its view lies from the base arrangement. Filters are versioned components, can be composed, and are subject to testing and correction.
+
+\begin{proposition}
+Let $m:I\to W$ be a view that may identify distinct items, and let $Q:I\to R$ be a question. There is a function $Q':m(I)\to R$ with $Q=Q'\circ m$ exactly when $m(i)=m(j)$ implies $Q(i)=Q(j)$.
+\end{proposition}
+\begin{proof}
+A factorization gives equal answers to items with equal images. Conversely, under that condition the rule $Q'(m(i))=Q(i)$ does not depend on the representative chosen.
+\end{proof}
+
+A merged view may therefore answer only those questions that are constant on what it merges, a condition studied at greater length in \emph{Lossless Projection}~\cite{lossless}. Gathering every use of one rule into a single point is useful for seeing the reach of a fault and useless for deciding which of those uses is defective if they differ in that respect. Similarity links shape exploration and may suggest tests. Dependency and justification links record what was used and why a claim is held. A filter may draw either kind, but proximity in a view never withdraws support.
+
+\chapter{Building and Living with a Scaffold}
+\section*{The First Template}
+The template function is built once from a first scan of the material. One procedure embeds the initial descriptions as vectors, clusters them recursively, and assigns each cluster a child of its parent's cell until a chosen depth. The embedding, the clustering rule, the depth, and every resulting address are recorded. Later items are routed through the frozen cluster representatives. Nothing in the procedure assures that the clusters correspond to categories that a person would recognize, and the design does not depend on it. Consistency is the property required.
+
+The depth of the template bounds the depth of any resemblance in the base arrangement. Below it, the digits come from the hash, so neighbours within a finest template cell are placed without regard to content. A viewer who reads the clouds at wide zoom as families of meaning may find on approaching that their interiors are arbitrary. The interface states the level at which the template ends. A deeper template shows more structure and fixes more early judgments permanently.
+
+\section*{Capacity and Collisions}
+\begin{proposition}
+Let $n$ items receive hash suffixes of $k$ digits in base $\beta$, drawn independently and uniformly. The probability that any two items share a suffix is at most $n(n-1)/(2\beta^{k})$.
+\end{proposition}
+\begin{proof}
+A given pair coincides with probability $\beta^{-k}$. There are $n(n-1)/2$ pairs, and the probability of a union is at most the sum of the probabilities.
+\end{proof}
+
+Items with different coarse paths cannot collide even when their suffixes agree, so the bound is generous. For an octree with $\beta=8$ and $k=40$, a billion items give a bound below $4\times10^{-19}$. The uniformity assumption is a property sought from a hash function and does not protect against an adversary able to search for colliding identifiers, which a short suffix or a weak function allows. Detected collisions are resolved by extending the later address, which makes that extension depend on arrival order and must itself be recorded.
+
+\section*{Drift}
+Material changes after the first scan. New subjects are routed into the nearest existing cells, which may crowd a few of them and mix unrelated items. Occupancy and neighbourhood agreement can be monitored. The latter is the share of an item's closest items under a declared reference similarity that also lie in its cell or an adjacent cell, measured at a stated level. A falling value shows that the base arrangement serves that similarity less well. It does not oblige any address to move. A new arrangement is introduced as a filter, with its own version and date, and links from the permanent addresses keep older references working. Replacing the scaffold itself would be a migration that preserves a mapping from every old address.
+
+\section*{Removal and Disclosure}
+An address is never reassigned. When an item is removed under policy, its position holds a marker or nothing, as the policy requires. A coarse path derived from a description discloses something about the description, and a suffix derived from content lets a person who guesses the content confirm the guess. Private material therefore needs identifiers that reveal nothing of content, coarse paths that are withheld or generalized where necessary, and summaries that do not expose small counts. Permanence of addresses is a promise about reference, and it confers no right to disclose.
+
+\chapter{Folding the Manifold}
+The word \emph{fold} names a filter that identifies or rearranges parts of the base space so that a relation of interest becomes local. A fold may bring together every region in which one spelling rule is used, lay results out by the date of their last test, or wrap the space so that a chosen item lies at the centre. When the base space is treated as a continuous manifold for display, a fold is a map from that manifold to another space. The records themselves remain discrete, and no continuity of meaning follows from continuity of the picture.
+
+\begin{proposition}
+Let $f$ and $g$ be filters that can be composed. If $f$ identifies two items, then $g\circ f$ identifies them. A composite view therefore answers no question that fails to be constant on the classes already merged by its first stage.
+\end{proposition}
+\begin{proof}
+Equal inputs to $g$ give equal outputs. The second statement follows from the factorization condition applied to the classes of $g\circ f$, which are unions of the classes of $f$.
+\end{proof}
+
+Distinctions lost by an early stage cannot be restored by a later one that sees only its output. A filter that needs them must consult the address or the records again, and it is then a new filter rather than a continuation of the first. The practical order of a pipeline is to carry identifiers through every stage and to merge only at the point of display.
+
+Several folds may be shown side by side over one selection, so that a participant sees an item move between arrangements while its address stays fixed. Transitions in such a display are visual aids. Intermediate positions during an animation represent no state of the collection and should be marked as transitional where they might be read otherwise.
+
+\part{The Navigable World}
+
+\chapter{Lessons from Stars! 1995}
+\emph{Stars!} is a turn-based strategy game of space exploration and expansion developed by Jeff Johnson and Jeff McBride, first released as shareware in 1995~\cite{stars}. In play by electronic mail, participants send their instructions to a host, which generates the next turn and returns the new state to each of them. A player acts on a partial picture, extended by scanners and growing older where nothing looks again. Three features transfer usefully. Orders are separate from their execution; one authoritative generation resolves them together; and what a participant knows differs from what the world contains.
+
+The chapter accordingly separates the computed state, what a participant has observed, the age of each observation, and the actions available to improve it. Contributions correspond loosely to orders, a scheduled commit to turn generation, a report to scanner information, and available computation to fleets that cannot be everywhere. Collecting proposals before committing them offers a natural point at which conflicts and objections can be examined together, at the price of delay.
+
+The analogy stops at several places. A game has a fixed set of players, rules that the host applies completely, and a turn that closes before the next begins. Open contribution has changing membership, uneven delays, disputed rules, and work that cannot wait for a common schedule. The commit schedule of the present design is a policy that the game does not supply, and different regions may proceed at different rhythms. Competition for territory is also a poor guide to the goal. A participant who finds that another's claim is mistaken has improved a shared record, and the design should make that contribution valuable without treating the region as captured.
+
+\chapter{Cycles of Proposal and Resolution}
+The turn structure suggests a \emph{cycle}: proposals accumulate until a recorded cutoff, a resolution procedure examines them together, and a commit publishes the outcome with the proposals it accepted, rejected, or left open.
+
+\begin{proposition}
+If the outcome of a cycle is a function of the set of proposals received before its cutoff, together with the prior state and fixed policy, then it does not depend on the order in which those proposals arrived.
+\end{proposition}
+\begin{proof}
+Two arrival orders of the same proposals give the same set, and hence the same arguments to the function.
+\end{proof}
+
+Order still matters at the boundary, since a proposal arriving just after the cutoff waits for the next cycle. A resolution rule that breaks ties by identifier is independent of arrival order but open to anyone who can choose identifiers. Random tie breaking requires a recorded seed that participants cannot predict or select. Long cycles gather more objections before commitment and delay urgent repairs; short cycles react quickly and resolve fewer proposals jointly. A region may declare its own cycle, with an expedited path for specified faults whose use is recorded and reviewed. Dependencies that cross regions need a rule stating which committed version each region reads.
+
+\chapter{A Map of Knowledge}
+The map is a view computed from the maintained state over the address scaffold. At wide zoom a participant sees large regions and their summaries; nearer views resolve groups, individual items, and at last the events beneath them. Selecting an item shows the routes by which it was constructed and justified. Similarity, dependency, justification, contradiction, and citation are distinct relations and receive distinct representations. Showing all of them together would often be unreadable, so the participant chooses which to draw and the display states which are hidden.
+
+Several attributes should remain separate: acceptance, review, test coverage, age, volume, and permission. A large bright region may contain many repetitive uploads and few independent tests. One colour representing overall confidence would conceal that difference. Shape, texture, text, or sound can duplicate information carried by colour, and a textual interface must provide the same records for people who cannot or prefer not to use a three-dimensional view. Navigation through the map is one way to ask a question; direct search and ordinary lists remain available.
+
+Unexplored regions denote missing records under the current scaffold, not proof that nothing exists to be known. Explored regions grow stale when dependencies change or evidence ages under its applicable rule, and apparently settled ones may rest on untested assumptions. Every visual mark resolves to records and to the filter that produced it. Layout, size, and distance carry no evidential weight unless their encoding is explicitly defined, and even then they summarize evidence without becoming it. A participant sees only what policy permits, including permitted summaries of restricted material, since a count or connection may itself reveal private information.
+
+A map can change what people investigate. Regions that are conspicuous attract effort, while rare subjects may disappear into aggregates. The interface should offer views ordered by neglect, consequence, and independent coverage as well as by activity. Its usefulness is tested against search and list interfaces on particular tasks: finding the reach of a fault, identifying stale assumptions, locating missing evidence, and explaining why an item is under review. Visual appeal alone answers none of these questions.
+
+\chapter{Levels of Detail}
+A view of a large collection can draw only a limited number of marks. Let the scaffold tree summarize each cell. A \emph{cut} is a set of nonempty cells such that every item lies in exactly one of them.
+
+\begin{proposition}
+Replacing a cell of a cut by its nonempty children again gives a cut, and in a tree of branching factor $\beta$ it increases the number of marks by at most $\beta-1$, never decreasing it.
+\end{proposition}
+\begin{proof}
+The nonempty children partition the items of their parent, so every item still lies in exactly one cell. Between one and $\beta$ children replace one cell.
+\end{proof}
+
+Starting from the root, a renderer can refine cells while a budget of $M$ marks allows, so the number drawn is bounded whatever the size of the collection. Which cell to refine is a policy. Refining the most populous favours volume. Refining cells with open reviews, old tests, or the participant's current subject directs attention differently. Because refinement spends a shared screen, the policy determines what remains hidden inside aggregates, and the display reports how many items and open reviews each unrefined cell contains where permission allows.
+
+Summaries must be maintained as items change. With summaries combined along the tree and stored at every cell, adding a count to an item at depth $h$ updates $h+1$ cells. Maxima and other summaries without inverses require recomputation from children after a removal. A summary shown to a participant carries the history position at which it was computed, so that a stale picture can be recognized as stale.
+
+\chapter{Participation and Reward}
+Participants may find errors, make independent observations, construct tests, repair components, verify successful behaviour, or explore neglected regions. Credit is provisional until the relevant check and remains open to correction. A negative result can deserve credit when a well-chosen test narrows the explanations or establishes support that was previously missing. Paying only for failures encourages repeated attacks on weak and familiar regions while leaving necessary verification undone.
+
+\begin{proposition}[Manufactured faults]
+Suppose that a participant can introduce a fault at cost $c$ and later receive reward $r>c$ for finding that same fault, without penalty or any rule that links the two acts. Then introducing and finding the fault gives a positive net reward.
+\end{proposition}
+\begin{proof}
+The net reward is $r-c>0$.
+\end{proof}
+
+The elementary condition identifies a necessary design check. A system can separate duties, exclude self-created faults, delay payment, audit related identities, or reward demonstrated improvement after the cost of the original damage. Each measure can be circumvented or can burden legitimate contributors. Rewards should likewise account for duplicate reports, useful corroboration, and the cost of verification. Counting uploads pays for volume, while counting accepted claims favours easy subjects and claims that evade serious testing.
+
+Probability forecasts about outcomes that can later be observed may use proper scoring rules, under which honest probabilities optimize expected score within the stated assumptions~\cite{gneiting}. Selective participation, influence over outcomes, delayed verification, and incentives outside the score can undermine that property. Claims whose truth cannot be independently resolved should not be scored by agreement with a majority and then presented as verified.
+
+The experience may include missions to inspect a stale region, reconstruct a result, or test a connection between distant works. Completion records what was examined and what remains unknown. Participation must remain possible without competitive ranks, continual streaks, or penalties for absence. The system measures whether rewards improve correction and coverage, who bears the labour, and what behaviour is displaced. If people compete successfully for the score while the maintained works grow no more reliable or useful, the game layer has failed.
+
+\chapter{A Session with the Map}
+The following session is a design scenario and reports no observed use. A participant opens a collection of pronunciations at wide zoom and selects the view that highlights open reviews. One region shows a cluster of reports. Descending, the participant finds that the reports concern different words, then switches to a fold that gathers results by consulted rule. Most of the reported words meet at one rule key, including a lookup that returned nothing. The display lists other words that asked for the same key and have no qualifying test.
+
+The system offers three missions. One asks for an independent judgment of an untested word that the suspected rule would affect. A second asks for a judgment of a word that consulted the key but should be unaffected, which can narrow the diagnosis. A third asks a speaker to state which variety of pronunciation a disputed expectation represents. Each mission states what it can distinguish and what will remain unknown. The participant completes the second, and the record links the judgment to its source and to the hypothesis it bears on. No claim changes status until the applicable requirements are met.
+
+At the next cycle a revised rule is proposed together with the results it changes. The map then shows the affected words returning from review at different times as their tests complete. A participant who looks only at the colour of the region sees recovery. The record also shows the cases still unknown and the one expectation that remains disputed. The design succeeds in this session if a participant can answer, faster and more accurately than with a searchable list, which results a fault may reach, which have been cleared and by what evidence, and where one further observation would matter. That comparison has not been run.
+
+\part{Implementation and Evaluation}
+
+\chapter{A Minimal Kernel}
+The first milestone is construction provenance, justification provenance, queries about absence, and scoped withdrawal, implemented and measured before any large neural or spatial system. The reference implementation accompanying this volume is a few hundred lines of Python using only the standard library. It favours readability over speed.
+
+Its history is a single hash-chained list of events, saved as one record per line. Reloading recomputes the chain and rejects a file whose stored events no longer match. This detects accidental alteration and edits made without recomputing the identifiers. Detecting a deliberately rewritten or truncated chain requires a trusted copy of the latest identifier, which the program does not manage. Components are named tables with immutable versions. A construction receives a single function through which it reads them, and each call records the component, the key, and the answer, including the empty answer. A result is stale when any recorded query would now be answered differently.
+
+Expectations record what an identified source says an output should be, and may be retracted. A test compares a result with the expectations that still qualify, returning pass, fail, or unknown, and cites the expectations on which it relied. The claim that a result is correct is accepted when some qualifying test supports it and none opposes it. This justification path is separate from the record of how the result was built. A report adds an expectation and opens a review of results sharing a component. A recorded diagnosis may then narrow the review to results that made particular queries. Accompanying checks exercise absence, retraction, conflicting evidence, overlapping reviews, replay, and detection of alteration.
+
+Much of the design is absent. There are no action policies, removals, concurrent histories, replacement kernels, or alternative justifications assembled from several items. Completeness of recording depends on the construction reading nothing except through the supplied function, which the language does not enforce. Every view scans the history. The next steps are requirements on sources before a report counts as evidence, localization inferred from verdicts, incremental indexes checked against full replay, and recorded policies for consequential actions. Each addition should arrive with a case showing what could go wrong without it.
+
+\chapter{Dependency Granularity in Neural Systems}
+Relevant influence in a dense network may be spread across many parameters and training examples. Marking the whole network makes review nearly indiscriminate, while marking a small subset risks missing real causes. The first implementation therefore does not require exact recovery of neural dependencies. It combines explicit learned libraries, versioned neural proposers, and commitments that can be checked independently of the proposer.
+
+Several intermediate granularities deserve comparison. Separately trained modules or small adapters give construction records that name which parts ran. They can be replaced individually, although training them together or sharing representations may leave dependencies that the module names conceal. Records of retrieved passages show what was supplied to a model, which is exact as a record of supply and uncertain as an account of what determined the answer. Influence estimates rank training examples by predicted effect~\cite{koh}. They enter the history as estimates with their method and error, and are evaluated against interventions where retraining is affordable.
+
+Each method is scored by the defects it misses and by its excess of suspects over true defects, at its full cost. Injected faults with known reach, such as deliberately altered training material for a small model, provide partial ground truth. Success on such faults need not transfer to naturally occurring ones, which may be diffuse or interact. Where no method is selective enough, the honest record names the whole model, and economy has to come from retesting priorities and independent justification.
+
+\chapter{Evaluation Design}
+\section*{Comparisons}
+Candidate baselines include random retesting, regression testing of the whole collection, ordering by resemblance between artifacts, dependency tracking without records of absence, periodic retraining or rebuilding, retrieval of corrected examples, direct model editing where the representation permits it, and an incremental build system supplied with the same dependencies. Methods receive the same reports and comparable computational and human budgets, and the costs of keeping records are charged to the methods that need them. A method with privileged knowledge of an injected fault is labelled an upper reference. A comparison in which one method receives richer information for free would assume away the principal engineering question. Ablations remove one capability at a time.
+
+\section*{Measures}
+Let $y$ be an initial report, $D'$ the nonempty set of other defective results, $S'$ the set of other results placed under suspicion, $R$ the set retested within a budget of $b$, and $R_D=R\cap D'$. Define
+\[
+m_S=\frac{|D'\setminus S'|}{|D'|},\qquad m_R=\frac{|D'\setminus R|}{|D'|},\qquad \rho'=\frac{|S'|}{|D'|}.
+\]
+The \emph{diagnosis miss} $m_S$ and the \emph{suspect excess} $\rho'$ describe localization, while \emph{recall} is $1-m_R$. With $U=\min\{b,|D'|\}$ the largest number of defects any order can reach, the retesting miss divides as
+\[
+m_R=\Bigl(1-\frac{U}{|D'|}\Bigr)+\frac{U-|R_D|}{|D'|},
+\]
+a part forced by the budget and a deficit of discovery. The \emph{recall limit} is $U/|D'|$. The identity is arithmetic and holds with noisy verdicts when $R_D$ counts truly defective items. Excess and miss must be read together, since a method that names very few suspects achieves a small excess by missing defects.
+
+Records are paid for before any fault is reported. Over $k$ correction episodes the total cost of a method is
+\[
+C(k)=C_{\mathrm{record}}+C_{\mathrm{maint}}(k)+\sum_{i=1}^{k}\bigl(C_{\mathrm{loc},i}+C_{\mathrm{test},i}+C_{\mathrm{repair},i}\bigr),
+\]
+covering construction of traces and indexes, their upkeep, localization, corrective tests, and repair. A method with costly records may fall behind at first and lead after enough episodes.
+
+\section*{Protocols and Verdicts}
+Five of the experiments reported below followed written protocols. Each protocol fixed a design and numerical criteria in a file whose checksum was recorded before the corresponding new samples were run. A criterion received \emph{pass} if the unfavourable end of a 95 percent bootstrap interval satisfied it, \emph{inconclusive} if only the point estimate did, and \emph{fail} otherwise. Intervals resampled whole word samples or whole streams. The checksums show that a protocol matches the file later distributed. They carry no external timestamp, and the same author wrote the method, the protocol, and the analysis. Where a bound was chosen after related results had been seen, the text says so. All code, protocols, and saved outputs accompany the volume.
+
+\chapter{Finding Faults from Records}
+\section*{Generated Words}
+A first exploratory experiment generated words, injected one fault into a table of spelling rules, and compared orders of retesting. The adaptive order scores recorded queries by the Ochiai coefficient over the verdicts obtained so far~\cite{abreu}. With 400 words, 40 retests, and 100 trials per fault family, random selection found on average 9 to 10 percent of the other defective words across four seeds, and adaptive selection 63 to 100 percent, depending on family and seed. In one seed with 100 retests the figures were 24 to 26 and 98 to 100 percent. Discarding queries that had returned nothing lowered recall for omitted pair rules from 74--78 to 46--53 percent, and for an omitted word-final rule from 81--100 to 37--50 percent, over three seeds. There was one fault at a time, verdicts were exact, and no baseline used spelling.
+
+\section*{English Words}
+The later experiments use the Carnegie Mellon University Pronouncing Dictionary~\cite{cmudict}, with stress marks removed and every listed variant accepted. The candidates are 42{,}313 alphabetic words of three to ten letters that also appear among the 60{,}000 most frequent English words of the \emph{wordfreq} library~\cite{wordfreq}. A hand-written table maps spellings of up to three letters to sounds, trying the longest spelling first and recording every lookup, including those that find nothing. The table reproduces a listed pronunciation for 9{,}423 candidates, or 22.3 percent. Three fault families are used: removal of a rule for several letters, removal of a rule for a word ending, and replacement of a single-letter rule by a symbol that is always wrong. A fourth condition combines the first and third.
+
+An exploratory run kept only the words that the intact table pronounces correctly, in samples of 400 with 40 retests. Recorded lookups matched or exceeded an ordering based on sequences of letters in every condition, with a negligible difference for omitted several-letter rules and differences of about 5 to 15 points elsewhere. Without the empty lookups, recall for the two kinds of omitted rule fell to 75 and 73 percent, below the 98 and 91 percent obtained from spelling alone. A removed rule appears in later constructions only as a failed lookup, so a record without failures lacks the one component that explains the error. Replaced letter rules showed the opposite benefit of records: a word may contain a letter whose rule is never consulted because a longer spelling consumes it. When the faulty key was supplied in this run, the median number of suspects per defect was $1.00$ in samples of 200 to 1600 words. That says little, since only correctly pronounced words were kept and consulting a damaged rule nearly always changed the output. A representation in which many consulted components leave the answer unchanged offers no such assurance.
+
+\section*{The First Fixed Criteria}
+The first protocol retained every candidate word and added a lexicon, consulted first, holding one pronunciation for each of the 32{,}890 words that the rules get wrong. Faults altered only the rules. Each condition used 20 samples of 1600 words with 30 trials each, a budget of 40, and exact verdicts. A further baseline, \emph{spelling with lexicon}, ignores words that have a lexicon entry, since membership can be read without recording anything. The criteria were chosen after the exploratory results were known, so the run checks them on fresh samples and a changed corpus and is not an independent replication.
+
+For recorded lookups the criteria required $\rho'\le1.5$ in at least 90 percent of trials; a mean $m_S$ of at most 5 percent for single faults and 15 percent for two; recall at least 5 points above the better spelling method where that method was 10 or more points below the recall limit, and otherwise no more than 2 points below it; and less processor time over 30 episodes than any method meeting the miss bound, including retesting everything.
+
+\begin{center}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrr}
+\hline
+ & Several letters & Word ending & Letter & Two faults\\
+\hline
+Recall limit & 97.5 & 96.4 & 79.7 & 74.8\\
+\multicolumn{5}{l}{\emph{Recall}}\\
+Recorded lookups & 97.5 & 95.8 & 78.6 & 62.1\\
+Spelling & 83.2 & 49.2 & 29.0 & 24.4\\
+Spelling with lexicon & 97.3 & 92.8 & 66.5 & 54.0\\
+\multicolumn{5}{l}{\emph{Diagnosis miss}}\\
+Recorded lookups & 0.0 & 0.0 & 0.0 & 13.5\\
+Spelling & 8.3 & 32.5 & 44.1 & 50.0\\
+Spelling with lexicon & 0.0 & 0.0 & 2.9 & 16.1\\
+\multicolumn{5}{l}{\emph{Trials with suspects per defect at most 1.5}}\\
+Recorded lookups & 93.0 & 99.2 & 100.0 & 97.3\\
+Spelling & 18.2 & 37.3 & 40.7 & 43.8\\
+Spelling with lexicon & 97.2 & 72.0 & 55.3 & 68.2\\
+\hline
+\end{tabular}
+\end{center}
+All entries are percentages. The first three criteria passed in every condition. The narrowest were the excess criterion for several letters, with an interval of $90.8$ to $95.2$ against 90, and the miss for two faults, $12.2$ to $14.8$ against 15. Where an advantage in recall was required, it was $12.2$ points $[10.7,13.8]$ for replaced letters and $8.2$ points $[7.1,9.3]$ for two faults. Most of the distance between plain spelling and recorded lookups was closed by knowing which words the lexicon answers, and on excess for several letters that baseline was ahead.
+
+The fourth criterion failed in every condition. Thirty episodes took about $1.0$ seconds of processor time with recorded lookups, about $1.2$ with spelling with lexicon, $3.7$ to $3.9$ with plain spelling, and about $0.03$ by rebuilding every word. A construction here is a few dictionary lookups, much cheaper than the unoptimized ranking that chooses which to repeat. The selective methods asked for far fewer verdicts, 1227 to 1786 for recorded lookups against 47{,}970. Recorded lookups would break even with exhaustive retesting if a verdict cost about $2\times10^{-5}$ seconds. Where checking is as cheap as constructing, retesting everything is the better method, and this experiment is such a case. The timings come from one machine.
+
+\chapter{Faults under Unreliable Verdicts}
+With one verdict in ten reversed, reported without judgment in the first protocol, recall for recorded lookups changed little but diagnosis lost its selectivity. Covering every observed failure also covers the false ones, and the share of trials with $\rho'\le1.5$ fell to 17, 40, 75, and 78 percent in the four conditions.
+
+\section*{A Rule That May Leave Failures Unexplained}
+The revised rule trusts the initial report. It chooses features for which the observed failures covered most exceed the passes covered, and adds a further feature only while that difference is at least a minimum gain. The gain, five, was chosen on samples already used. No tried value met the miss bound for two faults there, and the second protocol recorded that a failure was expected. The excess and miss bounds, first adopted for exact verdicts, were applied to noisy ones as a new decision. Twenty new samples per condition followed.
+
+\begin{center}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrr}
+\hline
+ & Several letters & Word ending & Letter & Two faults\\
+\hline
+\multicolumn{5}{l}{\emph{Trials with suspects per defect at most 1.5}}\\
+Earlier rule, no noise & 94.0 & 99.8 & 100.0 & 95.8\\
+Revised rule, no noise & 94.0 & 99.8 & 100.0 & 96.3\\
+Earlier rule, noise 0.1 & 16.8 & 43.7 & 77.2 & 79.2\\
+Revised rule, noise 0.1 & 94.8 & 99.7 & 100.0 & 97.2\\
+Revised rule, noise 0.2 & 91.8 & 98.3 & 99.5 & 98.2\\
+\multicolumn{5}{l}{\emph{Mean diagnosis miss}}\\
+Earlier rule, no noise & 0.0 & 0.0 & 0.0 & 13.5\\
+Revised rule, no noise & 0.0 & 0.0 & 0.0 & 16.9\\
+Earlier rule, noise 0.1 & 1.1 & 1.0 & 1.2 & 15.4\\
+Revised rule, noise 0.1 & 4.4 & 2.4 & 2.0 & 20.1\\
+Revised rule, noise 0.2 & 16.3 & 11.4 & 8.3 & 24.9\\
+\hline
+\end{tabular}
+\end{center}
+All entries are percentages for recorded lookups, and the level 0.2 was not judged. The excess criterion passed in all eight judged cases. The miss criterion passed in five, was inconclusive for several letters under noise ($4.4$ percent, interval $2.8$ to $6.0$), and failed for two faults at both levels, with $16.9$ percent $[14.9,19.0]$ and $20.1$ percent $[18.1,22.4]$. Selectivity was bought with missed defects, since a second fault that appears in only a few retests cannot reach the required gain. Under the same rule plain spelling met the excess bound in 74 to 91 percent of judged trials while missing 70 to 92 percent of defects.
+
+\section*{Probing}
+A further rule held back 15 of 55 retests, chose the most suggestive feature of an unexplained failure, tested five untried words carrying it, and accepted the feature if most failed. All rules received 55 retests. The third protocol recorded in advance that probing had not beaten the revised rule without noise on old samples.
+
+\begin{center}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrr}
+\hline
+Two faults, 55 retests & \multicolumn{2}{c}{No noise} & \multicolumn{2}{c}{Noise 0.1}\\
+ & Miss & Within 1.5 & Miss & Within 1.5\\
+\hline
+Earlier rule & 10.5 & 97.3 & 11.5 & 73.5\\
+Revised rule & 13.7 & 97.5 & 17.4 & 97.5\\
+Probing & 14.1 & 97.2 & 15.6 & 97.0\\
+\hline
+\end{tabular}
+\end{center}
+For probing the excess criterion passed in seven judged cases and was inconclusive in one. The miss criterion passed in all six single-fault cases, was inconclusive for two faults without noise ($14.1$ percent $[12.7,15.6]$), and failed with noise ($15.6$ percent $[14.0,17.2]$). A third criterion, fewer misses than the revised rule, passed only for two faults with noise, by $1.9$ points $[0.6,3.1]$. It failed in the other seven cases, in several of which both rules missed nothing and strict improvement was impossible. That was a defect in the criterion. The earlier rule given 55 retests missed the fewest defects for two faults, a comparison that was not judged, while exceeding the excess bound in more than a quarter of noisy trials.
+
+The three rules mostly trade misses against suspects. Noise was fixed for each word, so repeating a test could not resolve it. A study with partly independent errors on repetition would pose a different problem.
+
+\chapter{Learning from Corrections}
+\section*{Stream and Systems}
+This experiment asks whether a history of corrections leaves a library that does better on words it has never been shown. Each stream draws 4{,}000 words that arrive with listed pronunciations in eight batches, and 4{,}000 reserved words that never inform a rule. Related forms may fall on both sides. The \emph{memorizer} adds an exception for every known word that the starting rules miss. The \emph{incremental learner} keeps its rules between batches. It derives candidate rule changes from the spelling keys that exceptions consulted, tries the most widely supported first, and keeps a change if it lowers the combined length of rules and exceptions and repairs on balance at least two known words. Only words that consulted the changed key are rebuilt. The \emph{rebuild} system applies the procedure after each batch to all words seen, starting from the original rules.
+
+The minimum support was chosen on three development streams. The numerical criteria had been written after one small trial run and were not changed. The fourth protocol recorded that the accuracy criterion against rebuilding was expected to fail, and ten new streams were run.
+
+\begin{center}
+\small
+\begin{tabular}{rrrrrr}
+\hline
+ & \multicolumn{3}{c}{Reserved words correct} & \multicolumn{2}{c}{Exceptions}\\
+Words seen & Memorizer & Incremental & Rebuild & Memorizer & Incremental\\
+\hline
+500 & 22.2 & 27.2 & 27.2 & 387 & 308\\
+1000 & 22.2 & 31.3 & 32.1 & 774 & 564\\
+2000 & 22.2 & 35.6 & 36.3 & 1551 & 1049\\
+3000 & 22.2 & 38.3 & 39.7 & 2330 & 1516\\
+4000 & 22.2 & 40.1 & 41.0 & 3109 & 1968\\
+\hline
+\end{tabular}
+\end{center}
+\begin{center}
+\small
+\begin{tabular}{llrl}
+\hline
+Criterion at 4{,}000 words & Required & Observed & Verdict\\
+\hline
+Reserved accuracy above memorizer & $\ge 5$ points & 17.9 & pass\\
+Reserved accuracy against rebuild & $\ge -1$ point & $-0.86$ & inconclusive\\
+Exceptions relative to memorizer & $\le 0.90$ & 0.63 & pass\\
+Last-batch errors relative to memorizer & $\le 0.90$ & 0.77 & pass\\
+Constructions relative to rebuild & $\le 0.50$ & 0.30 & pass\\
+Selective rebuilding equals replay & all streams & 10 of 10 & pass\\
+\hline
+\end{tabular}
+\end{center}
+Means over ten streams, with accuracy in percent. The memorizer cannot improve on reserved words by construction, so the informative comparison is with rebuilding. There the incremental learner was behind in every stream, with an interval of $0.41$ to $1.45$ points. In the last batch about 49 reserved words became correct and 23 correct ones became wrong. Preservation was enforced for known words through exceptions, and nothing protected unseen ones.
+
+Rebuilding after all eight batches executed about 871{,}000 constructions against 262{,}000 for the incremental learner. A single rebuild after the final batch executed only about 213{,}000 and gave the more accurate library, so the cost criterion, set against the demanding schedule, would have failed against that one. Selective rebuilding agreed with full replay in all ten streams, as the replay proposition requires when a rule change affects only constructions that asked for its key.
+
+\section*{How Often to Rebuild}
+Ten further streams compared schedules. A \emph{hybrid} schedule learns after each batch and replaces the library with a rebuilt one at every $R$th batch; a \emph{waiting} schedule does nothing between rebuilds. Errors are those made on arriving words by the library then current. The predictions were chosen after development streams on which all of them held.
+
+\begin{center}
+\small
+\begin{tabular}{lrrrr}
+\hline
+ & & & \multicolumn{2}{c}{Reserved accuracy}\\
+Schedule & Constructions & Errors & Final & Mean\\
+\hline
+Never rebuild & 258{,}000 & 2682 & 40.2 & 35.6\\
+Hybrid, $R=8$ & 416{,}000 & 2682 & 41.1 & 35.7\\
+Hybrid, $R=4$ & 486{,}000 & 2683 & 41.1 & 35.8\\
+Hybrid, $R=2$ & 618{,}000 & 2671 & 41.1 & 36.0\\
+Every batch & 877{,}000 & 2664 & 41.1 & 36.1\\
+Wait, $R=2$ & 495{,}000 & 2721 & 41.1 & 34.8\\
+Wait, $R=4$ & 304{,}000 & 2842 & 41.1 & 31.8\\
+Wait, $R=8$ & 213{,}000 & 3115 & 41.1 & 24.9\\
+\hline
+\end{tabular}
+\end{center}
+All schedules that rebuild at the last batch end with the same library. Never rebuilding made $1.006$ times the errors of rebuilding at every batch, $[1.001,1.012]$, with $0.29$ of its constructions. The schedule with $R=4$ was $0.35$ points lower in mean accuracy, $[0.21,0.49]$, with $0.55$ of the constructions. With an error priced at 1000 constructions, never rebuilding was cheapest in all ten streams. These four predictions passed. A fifth, that rebuilding would add at least a point of final accuracy, failed with $0.89$ points $[0.39,1.40]$; the preceding experiment had already measured $0.86$.
+
+On the mean figures, waiting until the end was cheapest when an error was priced below about 104 constructions, never rebuilding from there to about 34{,}000, and frequent rebuilding above that. The upper boundary divides a cost difference by a very small difference in errors and was about 7{,}700 on development streams. For this learner, the indicated practice is to learn as corrections arrive, rebuild rarely, and add one rebuild before a release whose use will far exceed its maintenance. A learner more constrained by its early choices might favour a different schedule.
+
+\section*{Limits}
+The learner changes one spelling of at most three letters at a time and has no rules for context, word structure, or stress. A final accuracy near 40 percent is far from a useful pronunciation system, and no established learner of letter-to-sound rules was compared.
+
+\chapter{What the Experiments Establish}
+The following table collects the judged criteria. A case is one criterion in one condition.
+
+\begin{center}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrrr}
+\hline
+Protocol & Criteria & Pass & Inconclusive & Fail\\
+\hline
+First & excess, miss, recall & 12 & 0 & 0\\
+First & processor time & 0 & 0 & 4\\
+Noisy verdicts & excess & 8 & 0 & 0\\
+Noisy verdicts & miss & 5 & 1 & 2\\
+Probing & excess & 7 & 1 & 0\\
+Probing & miss & 6 & 1 & 1\\
+Probing & improvement in miss & 1 & 0 & 7\\
+Learning & six criteria & 5 & 1 & 0\\
+\hline
+\end{tabular}
+\end{center}
+The schedule experiment judged five predictions, one of them in two parts; the first four passed and the fifth failed. The counts must not be added into a score, since the criteria differ in severity and several share data or bounds.
+
+Within one small domain and one family of rule systems, four statements are supported. Records that include failed lookups locate injected faults at least as well as resemblance between spellings and usually better, by a modest margin once freely available information is given to the baseline. When construction is as cheap as checking, those records cost more time than retesting everything. With noisy verdicts and two faults, none of the tried rules met both the miss and the excess bound. Corrections can be turned into rules that improve performance on unseen words, with exact selective rebuilding, although rebuilding from the same history remains slightly more accurate.
+
+None of this tests neural components, human judgment, naturally occurring errors, contributors who mislead, or a collection large and varied enough to strain the records. The central hypothesis concerns bounded excess and lower total cost as a system grows, and these experiments neither establish nor refute it.
+
+\chapter{Conditions of Failure}
+An earlier version of this work predicted that the median suspect set $S$ would grow as $N^{\beta}$ with $\beta<1$ in the number $N$ of results. The synthetic corpus counted against it. With the faulty key supplied, fitted exponents for omitted pair rules over corpora of 200 to 3200 words ranged from about $1.06$ to $1.19$ across four seeds. In the first seed the median suspect counts equalled the median counts of truly defective words at every corpus size. If a fault damages a roughly fixed share of results, the number of defects grows in proportion to $N$, and no suspect set containing them can grow sublinearly in expectation. The prediction confused the spread of a fault with the imprecision of its localization. The fit is noisy, but the logical objection does not depend on it.
+
+The replacement concerns excess and cost. For a fault with $D>0$ defective results, let $\rho=S/D$ be the suspects per true defect after localization, reported together with the fraction of defects missed. Let $C$ be total correction cost, including instrumentation, diagnosis, preliminary tests, clearing, retesting, and rebuilding. The hypothesis is that, at a matched missed-fault rate and across increasing $N$ under a declared fault distribution, the distribution of $\rho$ remains bounded in its stated upper quantile and $C$ is lower than for ordinary regression testing and the other declared baselines. The quantile, bound, corpus sizes, and budgets must be fixed before the next measurement. The normalized burden $B=S/N$ remains a descriptive report of how much of the system each fault touches, including its worst observed value.
+
+The fixed-criteria experiment supplies one instance of failure. When a verdict cost no more than a construction, maintaining and using records took far more time than retesting everything.
+
+The central proposal loses support if excess grows with the corpus, if recorded paths omit most influential factors, if maintaining records costs more than selective correction saves, if targeted retesting performs no better than simpler baselines at the same cost, or if dependencies are so coarse that nearly every correction implicates unrelated work. A small suspect set obtained by exhaustive preliminary testing does not count as success. The English experiments already mark one boundary: for an omitted rule spanning several letters, recorded lookups offered almost nothing beyond spelling in recall and were less precise in diagnosis, so the records would not repay their cost for faults of that kind alone.
+
+\part{Extensions and Open Problems}
+
+\chapter{Applications}
+Applications follow from the kernel and its measurements, and each must show that maintained dependencies earn their cost in its own setting. In education, a lesson can be kept with the concepts it presumes, the exercises that test them, and the errors learners have actually made. A corrected explanation then identifies related material for review. Records about learners are private by default, and a learner's mistake should not become permanent public evidence about that person. Success is measured by learning on fresh tasks and by the labour of maintaining the material.
+
+In scientific modelling, observations, calibrations, code, assumptions, and fitted models enter one history. A recalibrated instrument identifies the analyses that used it, while independent measurements may preserve conclusions that no longer depend solely on that instrument. Uncertainty must remain explicit, and the record cannot repair a poorly designed study. In collaborative software, existing version control, build, and testing tools provide much of the necessary behaviour. The useful extension would connect requirements, queries about absence, evidence for claims, and consequences of failure, and it must outperform careful use of those existing tools.
+
+In robotics, a persistent world record can keep reports, maps, control programs, and tests of physical behaviour. Action in real time cannot wait for unrestricted review. Certified fallback behaviour, local authority, and bounded response times are required where delay itself creates harm. A simulated success does not establish physical safety. In persistent creative settings, committed events can preserve characters, places, and rules across visits while branches allow incompatible stories. Consistency is one authorial choice among others, and invented content remains distinct from evidence about the external world.
+
+A first application should be narrow enough to expose the whole cycle from construction to correction, with outcomes that can be checked independently. Pronunciation and structured correspondence are candidates because their immediate records can be explicit. Broader claims about general intelligence require evidence that gains in one domain transfer to later construction elsewhere under matched resources. Persistence alone provides no such evidence.
+
+\chapter{Open Problems}
+The first group of open problems concerns dependency. Dense networks conceal influence; queries over similarity, ranges, or whole collections may make absence expensive to index; and omissions caused by shared instrumentation can be correlated. Methods are needed to estimate missed defects and to choose granularity when its own measurement costs resources. It remains unknown how often exact construction records can narrow neural correction enough to repay their overhead.
+
+The second concerns learning and judgment. Constraints and observation operators must often be learned from incomplete evidence, although errors in them affect the evidence later admitted. Independent checks may be unavailable for the claims people most want settled. Revising evaluators, retaining disagreement, and reserving fresh evaluation cases require rules that work under sustained adaptive pressure. A reproducible result can still be systematically wrong, and observers may legitimately differ about the scope or meaning of a claim.
+
+The third concerns scale and governance. Concurrent actions need coordination rules suited to their invariants. Erasure interacts with replay and learned weights. Anticipated works compete for finite attention, including attention to subjects with no immediate demand. Custodians can concentrate power, and an open history may expose people whose contributions require privacy. A distributed design must say what remains available during a partition, which actions stop, and how disagreements are carried forward.
+
+The central empirical problem is whether work spent resolving individual cases produces durable and transferable gains in reliable construction. The experiment begins from a frozen history, compares continuations with and without a retained construction, and follows their performance on fresh problems after maintenance and correction costs are charged. The learning experiments of this volume are a narrow first step, since they compare ways of using one history and test its absence only through a memorizing baseline. A positive result in one narrow domain would establish only that result. A failure would show which assumed economy did not appear. The proposed architecture is useful as a research programme only while both outcomes can be recorded and can change what is built next.
+
+\appendix
+\chapter{Notation}
+\begin{center}\small\begin{tabular}{ll}
+\hline
+Symbol & Meaning\\\hline
+$H$, $H_t$ & a history; the history held at time $t$\\
+$\theta$, $F_\theta$ & an evaluation procedure and the state function it defines\\
+$A(H)$ & claims accepted from $H$\\
+$E_H(q)$, $S_H(q)$ & recorded evidence on claim $q$; the part counting as support\\
+$U(y)$ & components used by result $y$\\
+$\kappa$, $V_T$ & a configuration of versions; the verdict of test $T$\\
+$D_{\mathrm{build}}$, $D_{\mathrm{justify}}$ & construction and justification dependencies\\
+$\mathcal{S}_K(y)$ & suspect set for $y$ after clearing the components $K$\\
+$S$, $D$, $N$ & numbers of suspects, true defects, and results\\
+$\rho$, $B$ & suspects per true defect $S/D$; normalized burden $S/N$\\
+$C$ & total correction cost\\
+$\mathcal{C}$, $\Pi_{\mathcal{C}}$ & permitted states and a nearest-point repair onto them\\
+$K_t^{*}$ & generative closure of the library at time $t$\\
+$a$ & the address assignment of the scaffold\\\hline
+\end{tabular}\end{center}
+
+\chapter{Record Schema of the Reference Kernel}
+Every event holds a sequence number, a kind, a data record, the identifier of its parent, and an identifier computed from the other four fields.
+
+\begin{center}\small\begin{tabular}{lp{9.5cm}}
+\hline
+Kind & Data\\\hline
+\texttt{component} & name and table of the new version\\
+\texttt{result} & word, output, and the ordered queries with their answers\\
+\texttt{expectation} & word, expected output, and source\\
+\texttt{retraction} & the expectation withdrawn and the reason\\
+\texttt{test} & result, verdict, and the expectations cited\\
+\texttt{review} & reported result and suspect results\\
+\texttt{cleared} & review, cleared results, implicated queries, reason, and source\\\hline
+\end{tabular}\end{center}
+
+\backmatter
+\begin{thebibliography}{99}
+\bibitem{abreu} R. Abreu, P. Zoeteweij, and A. J. C. van Gemund, ``On the Accuracy of Spectrum-Based Fault Localization,'' \emph{Testing: Academic and Industrial Conference Practice and Research Techniques (TAIC PART-MUTATION)}, 2007.
+\bibitem{bailis} P. Bailis, A. Fekete, M. J. Franklin, A. Ghodsi, J. M. Hellerstein, and I. Stoica, ``Coordination Avoidance in Database Systems,'' \emph{Proceedings of the VLDB Endowment} 8(3), 185--196, 2014.
+\bibitem{bourtoule} L. Bourtoule et al., ``Machine Unlearning,'' \emph{IEEE Symposium on Security and Privacy}, 2021.
+\bibitem{carlini} N. Carlini, M. Jagielski, C. A. Choquette-Choo, D. Paleka, W. Pearce, H. Anderson, A. Terzis, K. Thomas, and F. Tram\`er, ``Poisoning Web-Scale Training Datasets Is Practical,'' \emph{IEEE Symposium on Security and Privacy}, 2024.
+\bibitem{cmudict} Carnegie Mellon University, ``The CMU Pronouncing Dictionary,'' used through the Python package \texttt{cmudict}, version 1.1.3. \url{https://github.com/cmusphinx/cmudict}.
+\bibitem{dekleer} J. de Kleer, ``An Assumption-Based TMS,'' \emph{Artificial Intelligence} 28(2), 127--162, 1986.
+\bibitem{dekleerwilliams} J. de Kleer and B. C. Williams, ``Diagnosing Multiple Faults,'' \emph{Artificial Intelligence} 32(1), 97--130, 1987.
+\bibitem{douceur} J. R. Douceur, ``The Sybil Attack,'' \emph{International Workshop on Peer-to-Peer Systems}, 2002.
+\bibitem{doyle} J. Doyle, ``A Truth Maintenance System,'' \emph{Artificial Intelligence} 12(3), 231--272, 1979.
+\bibitem{dwork} C. Dwork, V. Feldman, M. Hardt, T. Pitassi, O. Reingold, and A. Roth, ``The Reusable Holdout: Preserving Validity in Adaptive Data Analysis,'' \emph{Science} 349(6248), 636--638, 2015.
+\bibitem{ellis} K. Ellis et al., ``DreamCoder: Bootstrapping Inductive Program Synthesis with Wake-Sleep Library Learning,'' \emph{Programming Language Design and Implementation}, 2021.
+\bibitem{lossless} Flyxion, ``Lossless Projection,'' manuscript, 2026. Unrefereed.
+\bibitem{revmedia} Flyxion, ``Revision-Native Media,'' manuscript, 2026. Unrefereed.
+\bibitem{worlds} Flyxion, ``Persistent Generative Worlds: A Field Theory of Semantic Simulation,'' 2026. \url{https://standardgalactic.github.io/memory/persistent-generative-worlds.pdf}. Unrefereed.
+\bibitem{corr} Flyxion, ``Symbolic Correspondence Generation: A Formal Specification with Scoped Certificates and Reproducible Batch Semantics,'' 2026. \url{https://standardgalactic.github.io/correspondence/correspondence-spec.pdf}. Unrefereed.
+\bibitem{gneiting} T. Gneiting and A. E. Raftery, ``Strictly Proper Scoring Rules, Prediction, and Estimation,'' \emph{Journal of the American Statistical Association} 102(477), 359--378, 2007.
+\bibitem{green} T. J. Green, G. Karvounarakis, and V. Tannen, ``Provenance Semirings,'' \emph{Principles of Database Systems}, 2007.
+\bibitem{ha} D. Ha and J. Schmidhuber, ``World Models,'' arXiv:1803.10122, 2018.
+\bibitem{pm} A. Kashcha, ``Software Galaxies,'' source repository. \url{https://github.com/anvaka/pm}
+\bibitem{word2vec} A. Kashcha, ``Word2vec Graph,'' source repository. \url{https://github.com/anvaka/word2vec-graph}
+\bibitem{kirkpatrick} J. Kirkpatrick et al., ``Overcoming Catastrophic Forgetting in Neural Networks,'' \emph{Proceedings of the National Academy of Sciences} 114(13), 3521--3526, 2017.
+\bibitem{koh} P. W. Koh and P. Liang, ``Understanding Black-Box Predictions via Influence Functions,'' \emph{International Conference on Machine Learning}, 2017.
+\bibitem{little} J. D. C. Little, ``A Proof for the Queuing Formula: $L=\lambda W$,'' \emph{Operations Research} 9(3), 383--387, 1961.
+\bibitem{meng} K. Meng, D. Bau, A. Andonian, and Y. Belinkov, ``Locating and Editing Factual Associations in GPT,'' \emph{Advances in Neural Information Processing Systems}, 2022.
+\bibitem{mitchell} E. Mitchell, C. Lin, A. Bosselut, C. Finn, and C. D. Manning, ``Fast Model Editing at Scale,'' \emph{International Conference on Learning Representations}, 2022.
+\bibitem{mokhov} A. Mokhov, N. Mitchell, and S. Peyton Jones, ``Build Systems \`a la Carte,'' \emph{Proceedings of the ACM on Programming Languages} 2(ICFP), 2018.
+\bibitem{muggleton} S. Muggleton, ``Inductive Logic Programming,'' \emph{New Generation Computing} 8, 295--318, 1991.
+\bibitem{nemhauser} G. L. Nemhauser, L. A. Wolsey, and M. L. Fisher, ``An Analysis of Approximations for Maximizing Submodular Set Functions---I,'' \emph{Mathematical Programming} 14, 265--294, 1978.
+\bibitem{parisi} G. I. Parisi, R. Kemker, J. L. Part, C. Kanan, and S. Wermter, ``Continual Lifelong Learning with Neural Networks: A Review,'' \emph{Neural Networks} 113, 54--71, 2019.
+\bibitem{reiter} R. Reiter, ``A Theory of Diagnosis from First Principles,'' \emph{Artificial Intelligence} 32(1), 57--95, 1987.
+\bibitem{rissanen} J. Rissanen, ``Modeling by Shortest Data Description,'' \emph{Automatica} 14(5), 465--471, 1978.
+\bibitem{wordfreq} R. Speer, ``rspeer/wordfreq: v3.0,'' version 3.0.2, Zenodo, 2022. \url{https://doi.org/10.5281/zenodo.7199437}. Run here as version 3.1.1.
+\bibitem{smith} W. E. Smith, ``Various Optimizers for Single-Stage Production,'' \emph{Naval Research Logistics Quarterly} 3(1--2), 59--66, 1956.
+\bibitem{stars} ``Stars!,'' \emph{Wikipedia}. \url{https://en.wikipedia.org/wiki/Stars!}
+\bibitem{zeller} A. Zeller and R. Hildebrandt, ``Simplifying and Isolating Failure-Inducing Input,'' \emph{IEEE Transactions on Software Engineering} 28(2), 183--200, 2002.
+\end{thebibliography}
+\end{document}

@@ -1,0 +1,243 @@
+% parts/04-compression/ch25-reconstruction-operators.tex
+\chapter{Reconstruction Operators}
+\label{ch:reconstruction-operators}
+
+\epigraph{%
+  To reconstruct is not to remember.
+  It is to infer, from what survived,
+  what could have produced it.%
+}{---}
+
+
+\begin{phenonote}
+The gap between the compressed record and the original event
+is sometimes recoverable and sometimes not. Time cannot be
+reversed. But a good reconstruction operator can sometimes
+get you surprisingly close to what you need, even from a
+very incomplete record. The question is not whether the record
+is complete. It is whether the reconstruction is sufficient
+for the purposes at hand.
+\end{phenonote}
+
+\noindent
+Compression loses information.
+Reconstruction attempts to recover it.
+This chapter studies the conditions under which
+a reconstruction operator $\reconstruct : \mathcal{Z} \to \Gamma$ successfully inverts the compression
+$\compress: \Gamma \to \mathcal{Z}$ \parencite{amari2000methods},
+and characterises the geometry of reconstruction error
+when perfect inversion is impossible.
+
+% ── 25.1 ─────────────────────────────────────────────────────
+\section{Reconstruction Operators}
+\label{sec:reconstruction-defn}
+
+\begin{definition}[Reconstruction Operator]
+\label{def:reconstruction-operator}
+A \keyterm{reconstruction operator} for compression $\compress: \Gamma \to \mathcal{Z}$
+is a map $\reconstruct: \mathcal{Z} \to \Gamma$
+that attempts to invert $\compress$:
+$\reconstruct \circ \compress \approx \mathrm{id}_{\Gamma}$.
+If $\reconstruct \circ \compress = \mathrm{id}_{\Gamma}$ exactly,
+$\reconstruct$ is a \keyterm{perfect reconstruction}.
+\end{definition}
+
+\begin{lemma}[Reconstruction Existence Lemma]
+\label{lem:reconstruction-existence}
+A perfect reconstruction operator $\reconstruct$ exists
+if and only if $\compress$ is injective.
+When $\compress$ is non-injective,
+no reconstruction operator can distinguish histories
+in the same fiber.
+\end{lemma}
+
+\begin{proof}
+($\Rightarrow$) If $\reconstruct\circ\compress = \id$,
+then $\compress(\gamma_1) = \compress(\gamma_2)$
+implies $\gamma_1 = \reconstruct(\compress(\gamma_1)) = \reconstruct(\compress(\gamma_2)) = \gamma_2$.
+So $\compress$ is injective.
+
+($\Leftarrow$) If $\compress$ is injective,
+define $\reconstruct(z) = \compress^{-1}(z)$
+(the unique preimage of $z$).
+This is well-defined by injectivity and satisfies
+$\reconstruct(\compress(\gamma)) = \gamma$. \qed
+\end{proof}
+
+% ── 25.2 ─────────────────────────────────────────────────────
+\section{Approximate Reconstruction and Minimum Error}
+\label{sec:approx-reconstruction}
+
+When $\compress$ is non-injective, reconstruction must make a choice
+among multiple histories in the same fiber.
+
+\begin{definition}[Minimum-Error Reconstruction]
+\label{def:min-error-reconstruction}
+Given a distortion measure $d: \Gamma \times \Gamma \to \R_{\ge0}$,
+the \keyterm{minimum-error reconstruction} is
+\[
+  \reconstruct^*(z) = \argmin_{\gamma \in \Gamma}
+    \E_{\gamma_0 \sim p_z}\bigl[d(\gamma, \gamma_0)\bigr],
+\]
+where $p_z$ is the distribution over histories
+in the fiber $\compress^{-1}(z)$.
+For squared Euclidean distortion,
+this is the conditional mean: $\reconstruct^*(z) = \E[\gamma \mid \compress(\gamma) = z]$.
+\end{definition}
+
+\begin{theorem}[Reconstruction Error Decomposition]
+\label{thm:reconstruction-error}
+The total expected reconstruction error decomposes as:
+\[
+  \E\bigl[d(\gamma, \reconstruct(\compress(\gamma)))\bigr]
+  = \underbrace{\E\bigl[d(\gamma, \gamma^*)\bigr]}_{\text{approximation error}}
+  + \underbrace{\E\bigl[d(\gamma^*, \reconstruct(\compress(\gamma)))\bigr]}_{\text{estimation error}},
+\]
+where $\gamma^* = \reconstruct^*(\compress(\gamma))$ is the optimal reconstruction.
+The approximation error is irreducible (information lost by compression);
+the estimation error is reducible by improving $\reconstruct$.
+\end{theorem}
+
+\begin{proof}
+For squared Euclidean distortion,
+this is the bias-variance decomposition:
+$\E[\|\gamma - \reconstruct(z)\|^2]
+= \E[\|\gamma - \gamma^*\|^2] + \|\gamma^* - \reconstruct(z)\|^2$,
+where the cross-term vanishes by the optimality of $\gamma^*$
+(Pythagoras in Hilbert space). \qed
+\end{proof}
+
+% ── 25.3 ─────────────────────────────────────────────────────
+\section{The Reconstruction Geometry}
+\label{sec:reconstruction-geometry}
+
+The fiber $\compress^{-1}(z)$ is the set of all histories
+consistent with compressed record $z$.
+Its geometry determines the reconstruction error.
+
+\begin{proposition}[Fiber Geometry and Error]
+\label{prop:fiber-error}
+For a uniform distribution over fibers:
+\begin{enumerate}[nosep, label=\rm(\roman*)]
+  \item \textbf{Large fibers} (large $\mu(\compress^{-1}(z))$):
+        many histories are consistent with $z$;
+        the minimum-error reconstruction $\reconstruct^*(z)$
+        has high approximation error.
+  \item \textbf{Curved fibers}:
+        if the fiber $\compress^{-1}(z)$ has high curvature,
+        the centroid $\gamma^*$ may lie outside the fiber,
+        creating a geometric bias in reconstruction.
+  \item \textbf{Disconnected fibers}:
+        if $\compress^{-1}(z)$ is disconnected,
+        the centroid lies between the components,
+        failing to represent any actual history.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(i) \emph{Connected fiber.}
+The minimum-error reconstruction $\hat\gamma = \E[\gamma \mid z]$
+is the conditional mean of $\gamma$ given $z = \compress(\gamma)$.
+For a connected fiber, the conditional mean lies within the fiber's convex hull.
+When the fiber is convex, $\hat\gamma \in \pi^{-1}(z)$.
+
+(ii) \emph{Convex fiber.}
+By Jensen's inequality, for any convex loss $\ell$:
+$\ell(\hat\gamma, \gamma^*) \le \E[\ell(\gamma, \gamma^*) \mid z]$,
+so the conditional mean minimises expected loss.
+The minimum error equals the within-fiber variance
+$\operatorname{Var}[\gamma \mid z]$.
+
+(iii) \emph{Disconnected fiber.}
+If $\pi^{-1}(z) = C_1 \sqcup C_2$ (two disjoint components),
+the conditional mean $\hat\gamma = p_1 c_1^* + p_2 c_2^*$
+(where $c_i^*$ are component centroids and $p_i$ probabilities)
+lies in the convex hull but not in $\pi^{-1}(z)$.
+Hence $\hat\gamma \notin \pi^{-1}(z)$: the reconstruction is a
+non-existent point, producing hallucination. \qed
+\end{proof}
+
+The disconnected fiber case is the reconstruction analogue of
+semantic degeneracy (\defref{def:semantic-degeneracy}):
+ambiguous compressions produce reconstructions that
+correspond to no real history.
+\mnote{This is the mathematical basis of
+LLM hallucination as reconstruction failure:
+the model's compressed representation $z$
+corresponds to a fiber with disconnected high-probability
+regions; the generated text is the centroid —
+a blend that is not any actual history.
+See \chref{ch:distinction-collapse}.}
+
+% ── 25.4 ─────────────────────────────────────────────────────
+\section{Rate-Distortion Theory}
+\label{sec:rate-distortion}
+
+\begin{theorem}[Rate-Distortion Bound]
+\label{thm:rate-distortion}
+For a source $\gamma \sim P$ and distortion measure $d$,
+the minimum achievable expected distortion $D$
+at compression rate $R$ bits is:
+\[
+  D(R) = \min_{\compress: I(\gamma;\compress(\gamma)) \le R} \E[d(\gamma, \reconstruct^*(\compress(\gamma)))].
+\]
+The rate-distortion function $R(D)$
+— the minimum rate needed to achieve distortion $\le D$ —
+satisfies:
+\[
+  R(D) = \min_{p(\hat\gamma|\gamma):\, \E[d(\gamma,\hat\gamma)] \le D}
+    I(\gamma; \hat\gamma).
+\]
+\end{theorem}
+
+\begin{proof}
+By Shannon's rate-distortion theorem \parencite{cover2006elements}:
+for a source $\Gamma$ with distortion measure $d$,
+the minimum rate $R(D)$ achievable at distortion $D$ is
+$R(D) = \min_{p(\hat\gamma|\gamma): \E[d] \le D} I(\Gamma; \hat\Gamma)$.
+Setting $d(\gamma, \hat\gamma) = \|\hat\gamma - \reconstruct(\compress(\gamma))\|^2$
+(reconstruction error) and noting that $I(\Gamma;\hat\Gamma) \le H(\compress(\Gamma))$
+(compressed representation entropy), we get
+$R(D) \le H(\compress)$.
+The fiber entropy $S_{\compress}$ equals $H(\compress)$
+(log volume = differential entropy for continuous sources),
+giving the bound $R(D) \le S_{\compress}$. \qed
+\end{proof}
+
+The rate-distortion theorem operationalises the
+compression-quality tradeoff:
+compressing to fewer bits necessarily increases distortion.
+The curve $R(D)$ is the Pareto frontier of this tradeoff.
+Every point on the curve corresponds to a
+``minimally sufficient'' compression for a given distortion budget.
+
+\section*{Exercises}
+
+\begin{enumerate}[label=\textbf{25.\arabic*.}, leftmargin=3em]
+
+\item
+Let $\Gamma = \R$, $\compress(\gamma) = \lfloor\gamma\rfloor$ (floor function).
+Find $\reconstruct^*(z)$ under squared distortion.
+Compute the approximation error.
+
+\item
+Prove that for any $\reconstruct$:
+$\E[d(\gamma, \reconstruct(\compress(\gamma)))]
+\ge \E[d(\gamma, \reconstruct^*(\compress(\gamma)))]$.
+(The minimum-error reconstruction is optimal.)
+
+\item
+For a Gaussian source $\gamma \sim \mathcal{N}(0,\sigma^2)$
+and squared distortion,
+compute the rate-distortion function $R(D)$.
+At what $D$ is $R(D) = 0$?
+Interpret in terms of reachability.
+
+\item
+A language model compresses context windows of length $n$
+into a fixed-size embedding of dimension $d \ll n$.
+Model this as $\compress: \{0,1\}^n \to \R^d$.
+Derive a lower bound on the expected reconstruction error
+for any downstream query $q$ with $I(\text{context}; q) > d\log_2 e$ bits.
+
+\end{enumerate}
